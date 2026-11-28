@@ -157,21 +157,23 @@ jobs:
       - name: Show what we got
         run: find common/src/main/resources/natives -type f -exec ls -la {} \;
 
-      - name: Build
-        run: ./gradlew :fabric:build --console=plain
+      - name: Build (Fabric + NeoForge)
+        run: ./gradlew :fabric:build :neoforge:build -PenableNeoForge --console=plain
 
-      - name: Locate jar
+      - name: Locate jars
         id: jar
         run: |
           set -e
-          JAR=$(ls fabric/build/libs/videos-fabric-*.jar | grep -vE -- '-dev\.jar|-sources\.jar' | head -1)
-          echo "path=$JAR" >> "$GITHUB_OUTPUT"
-          echo "found: $JAR ($(du -h "$JAR" | cut -f1))"
+          FABRIC=$(ls fabric/build/libs/videos-fabric-*.jar | grep -vE -- '-dev\.jar|-sources\.jar' | head -1)
+          NEO=$(ls neoforge/build/libs/videos-neoforge-*.jar | grep -vE -- '-dev\.jar|-sources\.jar' | head -1)
+          echo "fabric=$FABRIC" >> "$GITHUB_OUTPUT"
+          echo "neo=$NEO" >> "$GITHUB_OUTPUT"
+          du -h "$FABRIC" "$NEO"
 
       - name: Verify all platform libs are inside the jar
         run: |
           set -e
-          JAR="${{ steps.jar.outputs.path }}"
+          JAR="${{ steps.jar.outputs.fabric }}"
           unzip -l "$JAR" | grep -E "natives/"
           for f in windows-x64/videos_ffmpeg.dll \
                    linux-x64/libvideos_ffmpeg.so \
@@ -182,18 +184,22 @@ jobs:
           done
           echo "五套原生库都在 jar 里"
 
-      - name: Upload jar
+      - name: Upload jars
         uses: actions/upload-artifact@v4
         with:
-          name: videos-fabric
-          path: ${{ steps.jar.outputs.path }}
+          name: videos
+          path: |
+            ${{ steps.jar.outputs.fabric }}
+            ${{ steps.jar.outputs.neo }}
           if-no-files-found: error
 
       - name: Attach to release (tag push)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.jar.outputs.path }}
+          files: |
+            ${{ steps.jar.outputs.fabric }}
+            ${{ steps.jar.outputs.neo }}
           generate_release_notes: true
           body: |
             下这一个 jar 就够了：丢进 `.minecraft/mods/`。
@@ -208,6 +214,9 @@ jobs:
             | Linux arm64 | `natives/linux-arm64/libvideos_ffmpeg.so` |
             | macOS Intel | `natives/macos-x64/libvideos_ffmpeg.dylib` |
             | macOS Apple Silicon | `natives/macos-arm64/libvideos_ffmpeg.dylib` |
+
+            两个 jar 各取所需：`videos-fabric-*.jar` 给 Fabric，`videos-neoforge-*.jar` 给 NeoForge，
+            **原生库都在各自的 jar 里**，不用另外放文件。
 
             首次运行会释放到 `gameDir/videos-natives/`，不需要额外放文件。
 

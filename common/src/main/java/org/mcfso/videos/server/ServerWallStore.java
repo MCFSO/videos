@@ -1,4 +1,4 @@
-package org.mcfso.videos.fabric.server;
+package org.mcfso.videos.server;
 
 import java.io.IOException;
 import java.nio.file.Files;

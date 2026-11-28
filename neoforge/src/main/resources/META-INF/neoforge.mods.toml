@@ -1,7 +1,7 @@
 modLoader = "javafml"
 loaderVersion = "[1,)"
 #issueTrackerURL = ""
-license = "LGPL-2.1-or-later"
+license = "MIT"
 
 [[mods]]
 modId = "videos"
@@ -9,8 +9,8 @@ version = "${version}"
 displayName = "Videos"
 authors = "mcfso"
 description = '''
-在 Minecraft 里播放视频：内置裁剪版 FFmpeg（H.264/HEVC/VP9/AV1 + AAC/Opus/Vorbis），
-JNI 解码后直接上传 GPU 纹理，支持全屏播放、菜单动态背景、暂停/跳转/循环与音量控制。
+把视频贴到任意方块的面上：内置裁剪版 FFmpeg（H.264/HEVC/VP9/AV1 + AAC/Opus/Vorbis），
+JNI 解码后零拷贝上传 GPU 纹理，逐格贴合方块表面。服务端只同步「位置 + 网址 + 时间轴」。
 '''
 logoFile = "assets/videos/icon.png"
 

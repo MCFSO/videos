@@ -9,8 +9,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 
 import org.mcfso.videos.client.ServerWalls;
-import org.mcfso.videos.fabric.server.WallSyncService;
+import org.mcfso.videos.server.VideoWallServer;
 import org.mcfso.videos.net.SyncPacket;
+import org.mcfso.videos.net.WallSyncPayload;
 
 /**
  * 通道注册与收发。走 MC 自己的 Netty 管线（原版 CustomPayload），
@@ -33,7 +34,7 @@ public final class VideosNetworking {
 
     public static void registerServer() {
         ServerPlayNetworking.registerGlobalReceiver(WallSyncPayload.TYPE, (payload, context) ->
-                context.server().execute(() -> WallSyncService.handleClientPacket(context.player(), payload.data())));
+                context.server().execute(() -> VideoWallServer.onClientPacket(context.player(), payload.data())));
     }
 
     /** 客户端连上服务器后主动报一下自己的 revision，服务端据此决定发快照还是增量 */

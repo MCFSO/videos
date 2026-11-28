@@ -1,4 +1,4 @@
-package org.mcfso.videos.fabric.server;
+package org.mcfso.videos.server;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;

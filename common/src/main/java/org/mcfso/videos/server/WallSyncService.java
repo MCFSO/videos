@@ -1,4 +1,4 @@
-package org.mcfso.videos.fabric.server;
+package org.mcfso.videos.server;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +15,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import org.mcfso.videos.ExampleMod;
-import org.mcfso.videos.fabric.net.VideosNetworking;
 import org.mcfso.videos.net.SyncPacket;
 
 /**
@@ -50,6 +49,13 @@ public final class WallSyncService {
             return thread;
         }
     });
+    /** 由加载器注入的发送实现 */
+    private static volatile WallSender SEND = (player, data) -> { };
+
+    public static void setSender(WallSender sender) {
+        SEND = sender == null ? (player, data) -> { } : sender;
+    }
+
     private static final Map<Long, byte[]> SNAPSHOT_CACHE = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, byte[]> eldest) {
@@ -147,7 +153,7 @@ public final class WallSyncService {
                 }
                 List<byte[]> packets = SyncPacket.frame(type, target, now, body);
                 for (byte[] packet : packets) {
-                    VideosNetworking.sendToPlayer(player, packet);
+                    SEND.send(player, packet);
                 }
                 state.sent = target;
                 state.inFlight = false;
