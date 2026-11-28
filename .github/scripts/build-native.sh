@@ -43,24 +43,27 @@ esac
 case "$UNAME" in
     MINGW*|MSYS*|CYGWIN*|Windows*|Windows_NT*)
         DEFAULT_TARGET="windows-$BITS"
-        EXE=".exe"
         LIBFILE="videos_ffmpeg.dll"
         SHARED="-shared -static -static-libgcc"
         SYSLIBS="-lws2_32 -lsecur32 -lbcrypt -lole32 -luuid -luser32 -lgdi32 -lm"
+        EXE=".exe"
+        JNI_OS="win32"
         ;;
     Linux)
         DEFAULT_TARGET="linux-$BITS"
-        EXE=""
         LIBFILE="libvideos_ffmpeg.so"
         SHARED="-shared -fPIC"
         SYSLIBS="-lm -lpthread -ldl"
+        EXE=""
+        JNI_OS="linux"
         ;;
     Darwin)
         DEFAULT_TARGET="macos-$BITS"
-        EXE=""
         LIBFILE="libvideos_ffmpeg.dylib"
         SHARED="-dynamiclib -fPIC -Wl,-undefined,dynamic_lookup"
         SYSLIBS="-lm -lpthread"
+        EXE=""
+        JNI_OS="darwin"
         ;;
     *)
         echo "不认识的平台: $UNAME" >&2
@@ -77,16 +80,15 @@ FFLIBS="-L$FF/libavformat -L$FF/libavcodec -L$FF/libswscale -L$FF/libswresample 
 FFORDER="-lavformat -lavcodec -lswscale -lswresample -lavutil"
 
 echo "=== $TARGET: $LIBFILE ==="
-# 注意：JAVA_HOME 里可能有空格（"C:/Program Files/..."），所以 -I 直接内联加引号
+# JAVA_HOME 里可能有空格（"C:/Program Files/..."），所以 -I 直接内联加引号
 # shellcheck disable=SC2086
 ${CC:-gcc} -O2 -fPIC \
-  -I"$ROOT/common/native" -I"$JNI" -I"$JNI/win32" -I"$FF" \
+  -I"$ROOT/common/native" -I"$JNI" -I"$JNI/$JNI_OS" -I"$FF" \
   $SHARED -o "$OUT/$LIBFILE" \
   "$ROOT/common/native/player.c" \
   "$ROOT/common/native/jni_bridge.c" \
   $FFLIBS $FFORDER $SYSLIBS
 
-# macOS 建议带 install_name，方便排查
 if [ "$UNAME" = "Darwin" ] && command -v install_name_tool >/dev/null 2>&1; then
     install_name_tool -id "@rpath/$LIBFILE" "$OUT/$LIBFILE" || true
 fi
