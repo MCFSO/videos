@@ -54,13 +54,13 @@ jobs:
             mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
             rm -f vendor/ffmpeg.tar.xz
           fi
-          FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 .github/scripts/build-ffmpeg.sh
+          FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 sh .github/scripts/build-ffmpeg.sh
 
       - name: Build JNI DLL
         shell: msys2 {0}
         run: |
           set -e
-          FF_SRC="$PWD/vendor/ffmpeg" TARGET=windows-x64 .github/scripts/build-native.sh
+          FF_SRC="$PWD/vendor/ffmpeg" TARGET=windows-x64 sh .github/scripts/build-native.sh
           ls -la common/src/main/resources/natives/windows-x64/
 
       - name: Upload native lib
@@ -115,12 +115,12 @@ jobs:
             mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
             rm -f vendor/ffmpeg.tar.xz
           fi
-          FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 .github/scripts/build-ffmpeg.sh
+          FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 sh .github/scripts/build-ffmpeg.sh
 
       - name: Build JNI library
         run: |
           set -e
-          FF_SRC="$PWD/vendor/ffmpeg" TARGET=${{ matrix.target }} .github/scripts/build-native.sh
+          FF_SRC="$PWD/vendor/ffmpeg" TARGET=${{ matrix.target }} sh .github/scripts/build-native.sh
           ls -la common/src/main/resources/natives/${{ matrix.target }}/
 
       - name: Upload native lib
