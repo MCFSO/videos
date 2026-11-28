@@ -37,23 +37,23 @@ jobs:
             diffutils
             pkg-config
 
-      - name: Cache FFmpeg tree
+      - name: Cache FFmpeg tarball
         uses: actions/cache@v4
         with:
-          path: vendor/ffmpeg
-          key: ffmpeg-windows-x64-${{ env.FFMPEG_VERSION }}-${{ hashFiles('.github/scripts/build-ffmpeg.sh') }}
+          path: vendor/ffmpeg.tar.xz
+          key: ffmpeg-src-${{ env.FFMPEG_VERSION }}
 
       - name: Build trimmed FFmpeg
         shell: msys2 {0}
         run: |
           set -e
           mkdir -p vendor
-          if [ ! -x vendor/ffmpeg/configure ]; then
+          if [ ! -f vendor/ffmpeg.tar.xz ]; then
             curl -L --retry 3 -o vendor/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
-            tar -xJf vendor/ffmpeg.tar.xz -C vendor
-            mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
-            rm -f vendor/ffmpeg.tar.xz
           fi
+          rm -rf vendor/ffmpeg "vendor/ffmpeg-$FFMPEG_VERSION"
+          tar -xJf vendor/ffmpeg.tar.xz -C vendor
+          mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
           FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 sh .github/scripts/build-ffmpeg.sh
 
       - name: Build JNI DLL
@@ -99,22 +99,22 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install nasm pkg-config
 
-      - name: Cache FFmpeg tree
+      - name: Cache FFmpeg tarball
         uses: actions/cache@v4
         with:
-          path: vendor/ffmpeg
-          key: ffmpeg-${{ matrix.target }}-${{ env.FFMPEG_VERSION }}-${{ hashFiles('.github/scripts/build-ffmpeg.sh') }}
+          path: vendor/ffmpeg.tar.xz
+          key: ffmpeg-src-${{ env.FFMPEG_VERSION }}
 
       - name: Build trimmed FFmpeg
         run: |
           set -e
           mkdir -p vendor
-          if [ ! -x vendor/ffmpeg/configure ]; then
+          if [ ! -f vendor/ffmpeg.tar.xz ]; then
             curl -L --retry 3 -o vendor/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
-            tar -xJf vendor/ffmpeg.tar.xz -C vendor
-            mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
-            rm -f vendor/ffmpeg.tar.xz
           fi
+          rm -rf vendor/ffmpeg "vendor/ffmpeg-$FFMPEG_VERSION"
+          tar -xJf vendor/ffmpeg.tar.xz -C vendor
+          mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
           FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 sh .github/scripts/build-ffmpeg.sh
 
       - name: Build JNI library
