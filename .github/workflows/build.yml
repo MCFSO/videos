@@ -14,39 +14,17 @@ env:
   FFMPEG_VERSION: '9.1'
 
 jobs:
-  # ① 五个平台并行编 FFmpeg + JNI 库，全部塞进同一个 jar
-  native:
-    name: native (${{ matrix.target }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: windows-x64
-            os: windows-latest
-            shell: msys2 {0}
-          - target: linux-x64
-            os: ubuntu-latest
-            shell: bash
-          - target: linux-arm64
-            os: ubuntu-24.04-arm
-            shell: bash
-          - target: macos-x64
-            os: macos-13
-            shell: bash
-          - target: macos-arm64
-            os: macos-latest
-            shell: bash
+  # ① Windows x64：msys2 + MinGW-w64（shell 必须用 msys2，所以单独一个 job）
+  native-windows:
+    name: native (windows-x64)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup toolchain (Windows / MinGW-w64)
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
+      - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
           update: true
-          suppress-deprecation-warnings: msystem-mingw64
           install: >-
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-binutils
@@ -59,18 +37,67 @@ jobs:
             diffutils
             pkg-config
 
-      - name: Setup toolchain (Linux)
+      - name: Cache FFmpeg tree
+        uses: actions/cache@v4
+        with:
+          path: vendor/ffmpeg
+          key: ffmpeg-windows-x64-${{ env.FFMPEG_VERSION }}-${{ hashFiles('.github/scripts/build-ffmpeg.sh') }}
+
+      - name: Build trimmed FFmpeg
+        shell: msys2 {0}
+        run: |
+          set -e
+          mkdir -p vendor
+          if [ ! -x vendor/ffmpeg/configure ]; then
+            curl -L --retry 3 -o vendor/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
+            tar -xJf vendor/ffmpeg.tar.xz -C vendor
+            mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
+            rm -f vendor/ffmpeg.tar.xz
+          fi
+          FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 .github/scripts/build-ffmpeg.sh
+
+      - name: Build JNI DLL
+        shell: msys2 {0}
+        run: |
+          set -e
+          FF_SRC="$PWD/vendor/ffmpeg" TARGET=windows-x64 .github/scripts/build-native.sh
+          ls -la common/src/main/resources/natives/windows-x64/
+
+      - name: Upload native lib
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-windows-x64
+          path: common/src/main/resources/natives/
+          if-no-files-found: error
+
+  # ② Linux / macOS 四个目标：默认 shell 就是 bash
+  native-unix:
+    name: native (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            os: ubuntu-latest
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+          - target: macos-x64
+            os: macos-15-intel
+          - target: macos-arm64
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential nasm pkg-config curl xz-utils
 
-      - name: Setup toolchain (macOS)
+      - name: Install toolchain (macOS)
         if: runner.os == 'macOS'
-        run: |
-          brew install nasm pkg-config || brew upgrade nasm
-          # macOS 自带的 clang 就够，gcc 用 clang 代替
-          echo "CC=clang" >> "$GITHUB_ENV"
+        run: brew install nasm pkg-config
 
       - name: Cache FFmpeg tree
         uses: actions/cache@v4
@@ -79,23 +106,18 @@ jobs:
           key: ffmpeg-${{ matrix.target }}-${{ env.FFMPEG_VERSION }}-${{ hashFiles('.github/scripts/build-ffmpeg.sh') }}
 
       - name: Build trimmed FFmpeg
-        shell: ${{ matrix.shell }}
         run: |
           set -e
           mkdir -p vendor
           if [ ! -x vendor/ffmpeg/configure ]; then
-            echo "== 下载 ffmpeg $FFMPEG_VERSION =="
             curl -L --retry 3 -o vendor/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
             tar -xJf vendor/ffmpeg.tar.xz -C vendor
             mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
             rm -f vendor/ffmpeg.tar.xz
-          else
-            echo "== 命中缓存 =="
           fi
           FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 .github/scripts/build-ffmpeg.sh
 
       - name: Build JNI library
-        shell: ${{ matrix.shell }}
         run: |
           set -e
           FF_SRC="$PWD/vendor/ffmpeg" TARGET=${{ matrix.target }} .github/scripts/build-native.sh
@@ -108,10 +130,10 @@ jobs:
           path: common/src/main/resources/natives/
           if-no-files-found: error
 
-  # ② 打包：一个 jar，五套原生库都在里面（运行时按 os/arch 自动挑）
+  # ③ 打包：一个 jar，五套原生库都在里面（运行时按 os/arch 自动挑）
   build:
     name: jar
-    needs: native
+    needs: [native-windows, native-unix]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -158,7 +180,8 @@ jobs:
                    macos-arm64/libvideos_ffmpeg.dylib; do
             unzip -l "$JAR" | grep -q "natives/$f" || { echo "缺 $f"; exit 1; }
           done
-          echo "五套原生库都在 jar 里 ✓"
+          echo "五套原生库都在 jar 里"
+
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
@@ -176,13 +199,15 @@ jobs:
             下这一个 jar 就够了：丢进 `.minecraft/mods/`。
             需要 Fabric Loader 0.20.1+、Fabric API、Architectury API、Java 25。
 
-            **五套原生库（裁剪版 FFmpeg）都打在 jar 里**，运行时按 `os.name`/`os.arch` 自动挑：
+            **五套原生库（裁剪版 FFmpeg）都打在 jar 里**，运行时按 `os.name` / `os.arch` 自动挑：
 
             | 平台 | jar 内路径 |
             | --- | --- |
             | Windows x64 | `natives/windows-x64/videos_ffmpeg.dll` |
-            | Linux x64 / arm64 | `natives/linux-*/libvideos_ffmpeg.so` |
-            | macOS Intel / Apple Silicon | `natives/macos-*/libvideos_ffmpeg.dylib` |
+            | Linux x64 | `natives/linux-x64/libvideos_ffmpeg.so` |
+            | Linux arm64 | `natives/linux-arm64/libvideos_ffmpeg.so` |
+            | macOS Intel | `natives/macos-x64/libvideos_ffmpeg.dylib` |
+            | macOS Apple Silicon | `natives/macos-arm64/libvideos_ffmpeg.dylib` |
 
             首次运行会释放到 `gameDir/videos-natives/`，不需要额外放文件。
 
