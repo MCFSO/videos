@@ -4,6 +4,8 @@ import java.util.List;
 
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
 
 import org.mcfso.videos.client.ServerWalls;
@@ -24,12 +26,17 @@ public final class NeoNetworking {
         }
     }
 
-    /** 客户端连上后报一下自己的 revision */
+    /** 客户端连上后报一下自己的 revision（走原版连接，和加载器无关） */
     public static void requestSnapshot() {
+        Minecraft minecraft = Minecraft.getInstance();
+        var connection = minecraft.getConnection();
+        if (connection == null) {
+            return;
+        }
         List<byte[]> packets = SyncPacket.frame(SyncPacket.TYPE_HELLO, ServerWalls.revision(),
                 System.currentTimeMillis(), new byte[0]);
         for (byte[] packet : packets) {
-            PacketDistributor.sendToServer(new WallSyncPayload(packet));
+            connection.send(new ServerboundCustomPayloadPacket(new WallSyncPayload(packet)));
         }
     }
 }
