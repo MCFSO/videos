@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "org.mcfso.videos.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "minVersion": "0.8",
+  "client": [
+    "LevelRendererSubmitMixin"
+  ],
+  "mixins": [
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

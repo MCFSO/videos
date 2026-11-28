@@ -1,0 +1,20 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.architectury.dev/' }
+        maven { url = 'https://files.minecraftforge.net/maven/' }
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'videos'
+
+include 'common'
+include 'fabric'
+
+// NeoForge 模块的源码仍然保留在 neoforge/ 下（与 Fabric 共用 common/），
+// 但本机网络无法解析 maven.neoforged.net（DNS 被劫持到 66.220.x.x，连接超时），
+// 配置阶段一定失败，所以默认不参与构建。能正常访问 NeoForged Maven 时把下面一行打开即可。
+if (providers.gradleProperty('enableNeoForge').isPresent()) {
+    include 'neoforge'
+}

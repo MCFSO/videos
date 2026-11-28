@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "videos",
+  "version": "${version}",
+  "name": "Videos",
+  "description": "把视频贴到任意方块的面上：内置裁剪版 FFmpeg（H.264/HEVC/VP9/AV1 + AAC/Opus/Vorbis）解码，JNI 零拷贝写帧、GPU 纹理直贴方块表面。纯客户端，插件服/原版服都能用。",
+  "authors": [
+    "mcfso"
+  ],
+  "contact": {
+    "homepage": "https://fabricmc.net/",
+    "sources": "https://github.com/FabricMC/fabric-example-mod"
+  },
+  "license": "LGPL-2.1-or-later",
+  "icon": "assets/videos/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "org.mcfso.videos.fabric.ExampleModFabric"
+    ],
+    "client": [
+      "org.mcfso.videos.fabric.client.ExampleModFabricClient"
+    ]
+  },
+  "mixins": [
+    "videos.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "architectury": ">=22.0.3",
+    "fabric-api": "*"
+  }
+}

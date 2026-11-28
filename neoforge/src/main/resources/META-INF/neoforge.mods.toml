@@ -1,0 +1,39 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+#issueTrackerURL = ""
+license = "LGPL-2.1-or-later"
+
+[[mods]]
+modId = "videos"
+version = "${version}"
+displayName = "Videos"
+authors = "mcfso"
+description = '''
+在 Minecraft 里播放视频：内置裁剪版 FFmpeg（H.264/HEVC/VP9/AV1 + AAC/Opus/Vorbis），
+JNI 解码后直接上传 GPU 纹理，支持全屏播放、菜单动态背景、暂停/跳转/循环与音量控制。
+'''
+logoFile = "assets/videos/icon.png"
+
+[[dependencies.videos]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.3.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.videos]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.3,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.videos]]
+modId = "architectury"
+type = "required"
+versionRange = "[22.0.3,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[mixins]]
+config = "videos.mixins.json"

@@ -1,24 +1,22 @@
-# Compiled class file
-*.class
+# Gradle / Loom
+.gradle/
+build/
+run/
+.architectury-transformer/
 
-# Log file
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# FFmpeg 源码与构建产物（体积大，按 README 自行解压/编译）
+vendor/
+tools/ffmpeg-*/
+
+# 本地媒体（只忽略根目录的 videos/，别把 org.mcfso.videos 包也忽略掉）
+/videos/
+fabric/run/videos/
+common/run/videos/
+
+# 日志
 *.log
-
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
-*.jar
-*.war
-*.nar
-*.ear
-*.zip
-*.tar.gz
-*.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-replay_pid*
