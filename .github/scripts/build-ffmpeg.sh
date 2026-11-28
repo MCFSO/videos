@@ -1,10 +1,13 @@
 #!/bin/sh
 # 编译“精简版” FFmpeg 静态库（只留“播放视频”这条路）。
+# 支持 Windows(MinGW) / Linux / macOS，CI 用 matrix 每个平台跑一遍。
 #
-# 本地（w64devkit）：
-#   FF_SRC=vendor/ffmpeg W64DEVKIT=D:/tools/w64devkit .github/scripts/build-ffmpeg.sh
-# CI（msys2 / mingw-w64，工具链在 PATH 上）：
 #   FF_SRC=vendor/ffmpeg JOBS=4 .github/scripts/build-ffmpeg.sh
+#
+# 环境变量：
+#   FF_SRC      FFmpeg 源码目录（默认 vendor/ffmpeg）
+#   JOBS        并行度（默认 4）
+#   W64DEVKIT   Windows 本地开发时的 w64devkit 目录（可选，CI 不需要）
 set -e
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -22,9 +25,26 @@ fi
 
 cd "$FF_SRC"
 
+# 平台相关的 configure 参数
+UNAME=$(uname -s)
+case "$UNAME" in
+    MINGW*|MSYS*|CYGWIN*|Windows*|Windows_NT*)
+        PLATFORM_FLAGS="--target-os=mingw32 --enable-w32threads --extra-ldflags=-static"
+        ;;
+    Linux)
+        PLATFORM_FLAGS="--enable-pthreads"
+        ;;
+    Darwin)
+        PLATFORM_FLAGS="--enable-pthreads --disable-xlib"
+        ;;
+    *)
+        echo "不认识的平台: $UNAME" >&2
+        exit 1
+        ;;
+esac
+
 CFG="
 --arch=x86_64
---target-os=mingw32
 --disable-everything
 --disable-autodetect
 --disable-programs
@@ -47,16 +67,24 @@ CFG="
 --enable-parser=h264,hevc,av1,vp9,mpeg4video,mpegvideo,mjpeg,aac,aac_latm,opus,vorbis,flac,mpegaudio,gif
 --enable-swscale
 --enable-swresample
---enable-w32threads
 --extra-cflags=-O2
---extra-ldflags=-static
 "
+
+case "$(uname -m)" in
+    x86_64|amd64)
+        CFG="$CFG --arch=x86_64"
+        ;;
+    arm64|aarch64)
+        CFG="$CFG --arch=aarch64"
+        ;;
+esac
 
 if [ -f config.mak ]; then
     echo "=== 已有配置，跳过 configure ==="
 else
     echo "=== CONFIGURE ($FF_SRC) ==="
-    ./configure $CFG 2>&1 | tail -30
+    # shellcheck disable=SC2086
+    ./configure $CFG $PLATFORM_FLAGS 2>&1 | tail -30
 fi
 
 echo "=== MAKE (-j$JOBS) ==="

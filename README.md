@@ -19,7 +19,7 @@
 * 视频：H.264 / HEVC / VP8 / VP9 / AV1 / MPEG-4 / MPEG-2 / MJPEG / GIF
 * 容器：MP4/MOV、WebM/MKV、AVI、FLV、OGG、TS、GIF、WAV、MP3…
 * 音频：AAC / MP3 / Opus / Vorbis / FLAC / AC-3 / E-AC-3 / ALAC / PCM → S16 / 48kHz / 立体声
-* 原生库：`videos_ffmpeg.dll`，**5.7 MB**
+* 原生库：五平台各一份裁剪版 FFmpeg（Windows 5.7 MB / Linux / macOS），全在 jar 里
 
 ---
 
@@ -29,8 +29,16 @@
 （需要 Fabric Loader ≥ 0.20.1 + Fabric API + Architectury API + Java 25）。
 视频放 `<游戏目录>/videos/`，也可以用绝对路径或 http(s) 直链。
 
-原生库（裁剪版 FFmpeg，Windows x64）**已经打在 jar 里**，运行时自动释放到
-`<游戏目录>/videos-natives/` —— 不用另外放 DLL，也不用装 FFmpeg。
+**五套原生库（裁剪版 FFmpeg）都打在同一个 jar 里**，运行时按 `os.name` / `os.arch` 自动挑，
+释放到 `<游戏目录>/videos-natives/` —— 不用另外放库文件，也不用装 FFmpeg：
+
+| 平台 | jar 内路径 |
+| --- | --- |
+| Windows x64 | `natives/windows-x64/videos_ffmpeg.dll` |
+| Linux x64 | `natives/linux-x64/libvideos_ffmpeg.so` |
+| Linux arm64 | `natives/linux-arm64/libvideos_ffmpeg.so` |
+| macOS Intel | `natives/macos-x64/libvideos_ffmpeg.dylib` |
+| macOS Apple Silicon | `natives/macos-arm64/libvideos_ffmpeg.dylib` |
 
 ### 单人 / 自己建墙（`/videos`）
 
@@ -317,7 +325,7 @@ docs/keys/signing-key.asc  提交签名用的公钥
 
 ## 9. 已知限制
 
-* **只编了 Windows x64 原生库**；Linux/macOS 需要各跑一遍 `.github/scripts/build-native.sh`。
+* 原生库由 CI 的 matrix 覆盖 **Windows x64 / Linux x64 / Linux arm64 / macOS x64 / macOS arm64**；其它平台（如 Windows arm64）需要在 matrix 里加一项。
 * **没有硬件解码**：1080p 用 CPU 切片解码够用；4K 建议把 `maxWidth` 压到 1280~1920。
 * **墙只支持轴对齐矩形平面**（六个朝向之一），不支持斜面/曲面/自由顶点。
 * 服务端下发的是**网址**，客户端要有这个文件或能访问这个 URL —— 服务器不转发视频内容。

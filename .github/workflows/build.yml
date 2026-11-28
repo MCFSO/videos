@@ -12,15 +12,38 @@ permissions:
   id-token: write       # cosign keyless 签名 / provenance 的 OIDC 令牌
   attestations: write   # actions/attest-build-provenance
 
+env:
+  FFMPEG_VERSION: '9.1'
+
 jobs:
-  # ① 从源码编出裁剪版 FFmpeg + JNI 动态库。DLL 不单独发布，会被打进 jar。
+  # ① 五个平台并行编 FFmpeg + JNI 库，全部塞进同一个 jar
   native:
-    name: native (windows x64)
-    runs-on: windows-latest
+    name: native (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            os: windows-latest
+            shell: msys2 {0}
+          - target: linux-x64
+            os: ubuntu-latest
+            shell: bash
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+            shell: bash
+          - target: macos-x64
+            os: macos-13
+            shell: bash
+          - target: macos-arm64
+            os: macos-latest
+            shell: bash
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup MSYS2 / MinGW-w64
+      - name: Setup toolchain (Windows / MinGW-w64)
+        if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
@@ -38,43 +61,56 @@ jobs:
             diffutils
             pkg-config
 
+      - name: Setup toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential nasm pkg-config curl xz-utils
+
+      - name: Setup toolchain (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install nasm pkg-config || brew upgrade nasm
+          # macOS 自带的 clang 就够，gcc 用 clang 代替
+          echo "CC=clang" >> "$GITHUB_ENV"
+
       - name: Cache FFmpeg tree
         uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
-          key: ffmpeg-${{ runner.os }}-9.1-${{ hashFiles('.github/scripts/build-ffmpeg.sh') }}
+          key: ffmpeg-${{ matrix.target }}-${{ env.FFMPEG_VERSION }}-${{ hashFiles('.github/scripts/build-ffmpeg.sh') }}
 
-      - name: Build trimmed FFmpeg 9.1
-        shell: msys2 {0}
+      - name: Build trimmed FFmpeg
+        shell: ${{ matrix.shell }}
         run: |
           set -e
           mkdir -p vendor
           if [ ! -x vendor/ffmpeg/configure ]; then
-            echo "== 下载 ffmpeg 9.1 =="
-            curl -L --retry 3 -o vendor/ffmpeg.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+            echo "== 下载 ffmpeg $FFMPEG_VERSION =="
+            curl -L --retry 3 -o vendor/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
             tar -xJf vendor/ffmpeg.tar.xz -C vendor
-            mv vendor/ffmpeg-9.1 vendor/ffmpeg
+            mv "vendor/ffmpeg-$FFMPEG_VERSION" vendor/ffmpeg
             rm -f vendor/ffmpeg.tar.xz
           else
             echo "== 命中缓存 =="
           fi
           FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 .github/scripts/build-ffmpeg.sh
 
-      - name: Build JNI DLL
-        shell: msys2 {0}
+      - name: Build JNI library
+        shell: ${{ matrix.shell }}
         run: |
           set -e
-          FF_SRC="$PWD/vendor/ffmpeg" .github/scripts/build-native.sh
-          ls -la common/src/main/resources/natives/windows-x64/
+          FF_SRC="$PWD/vendor/ffmpeg" TARGET=${{ matrix.target }} .github/scripts/build-native.sh
+          ls -la common/src/main/resources/natives/${{ matrix.target }}/
 
-      - name: Upload DLL
+      - name: Upload native lib
         uses: actions/upload-artifact@v4
         with:
-          name: videos-ffmpeg-dll
-          path: common/src/main/resources/natives/windows-x64/videos_ffmpeg.dll
+          name: native-${{ matrix.target }}
+          path: common/src/main/resources/natives/
           if-no-files-found: error
 
-  # ② 打包：产物只有一个 jar，DLL 在 jar 内（运行时自动释放到 gameDir/videos-natives/）
+  # ② 打包：一个 jar，五套原生库都在里面（运行时按 os/arch 自动挑）
   build:
     name: jar
     needs: native
@@ -91,11 +127,15 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Put DLL into resources
+      - name: Collect native libs
         uses: actions/download-artifact@v4
         with:
-          name: videos-ffmpeg-dll
-          path: common/src/main/resources/natives/windows-x64/
+          pattern: native-*
+          merge-multiple: true
+          path: common/src/main/resources/natives/
+
+      - name: Show what we got
+        run: find common/src/main/resources/natives -type f -exec ls -la {} \;
 
       - name: Build
         run: ./gradlew :fabric:build --console=plain
@@ -108,14 +148,20 @@ jobs:
           echo "path=$JAR" >> "$GITHUB_OUTPUT"
           echo "found: $JAR ($(du -h "$JAR" | cut -f1))"
 
-      - name: Verify DLL is inside the jar
+      - name: Verify all platform libs are inside the jar
         run: |
           set -e
           JAR="${{ steps.jar.outputs.path }}"
-          unzip -l "$JAR" | grep -E "natives/windows-x64"
-          unzip -l "$JAR" | grep -q "natives/windows-x64/videos_ffmpeg.dll" || { echo "DLL 没进 jar"; exit 1; }
+          unzip -l "$JAR" | grep -E "natives/"
+          for f in windows-x64/videos_ffmpeg.dll \
+                   linux-x64/libvideos_ffmpeg.so \
+                   linux-arm64/libvideos_ffmpeg.so \
+                   macos-x64/libvideos_ffmpeg.dylib \
+                   macos-arm64/libvideos_ffmpeg.dylib; do
+            unzip -l "$JAR" | grep -q "natives/$f" || { echo "缺 $f"; exit 1; }
+          done
+          echo "五套原生库都在 jar 里 ✓"
 
-      # ---- 签名：cosign keyless（Sigstore）+ GitHub 构建证明 ----
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
         with:
@@ -129,8 +175,6 @@ jobs:
           cosign sign-blob --yes "$JAR" \
             --output-signature "$JAR.sig" \
             --output-certificate "$JAR.pem"
-          ls -la "$JAR" "$JAR.sig" "$JAR.pem" "$JAR.sha256"
-          echo "---- 校验（本地立刻验一遍） ----"
           cosign verify-blob --yes "$JAR" --signature "$JAR.sig" --certificate "$JAR.pem" \
             --certificate-identity-regexp "https://github.com/${{ github.repository }}/.*" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -151,7 +195,7 @@ jobs:
             ${{ steps.jar.outputs.path }}.sha256
           if-no-files-found: error
 
-      - name: Attach jar to release (tag push)
+      - name: Attach to release (tag push)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
@@ -165,25 +209,29 @@ jobs:
             下这一个 jar 就够了：丢进 `.minecraft/mods/`。
             需要 Fabric Loader 0.20.1+、Fabric API、Architectury API、Java 25。
 
-            原生库（裁剪版 FFmpeg，Windows x64）已经打在 jar 里，运行时自动释放到
-            `gameDir/videos-natives/`，不需要额外放文件。
+            **五套原生库（裁剪版 FFmpeg）都打在 jar 里**，运行时按 `os.name`/`os.arch` 自动挑：
 
-            **不会用 / 想自己建屏幕**：准星对着方块，`/videos create <名字> <宽> <高> <媒体>`。
-            服务器想统一建墙用 `/videosrv`（所有人都能用）。
+            | 平台 | jar 内路径 |
+            | --- | --- |
+            | Windows x64 | `natives/windows-x64/videos_ffmpeg.dll` |
+            | Linux x64 / arm64 | `natives/linux-*/libvideos_ffmpeg.so` |
+            | macOS Intel / Apple Silicon | `natives/macos-*/libvideos_ffmpeg.dylib` |
+
+            首次运行会释放到 `gameDir/videos-natives/`，不需要额外放文件。
+
+            **不会用**：准星对着方块，`/videos create <名字> <宽> <高> <媒体>`。
+            服务器统一建墙用 `/videosrv`（所有人都能用）。
 
             ### 校验这个 jar 是 CI 编出来的
 
             ```bash
-            # ① GitHub 构建证明（不需要装东西，gh ≥ 2.49）
             gh attestation verify videos-fabric-1.0.0.jar --repo MCFSO/videos
 
-            # ② Sigstore 无密钥签名（cosign ≥ 2.0）
             cosign verify-blob videos-fabric-1.0.0.jar \
               --signature videos-fabric-1.0.0.jar.sig \
               --certificate videos-fabric-1.0.0.jar.pem \
               --certificate-identity-regexp "https://github.com/MCFSO/videos/.*" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
-            # ③ 最省事的：比对哈希
             sha256sum -c videos-fabric-1.0.0.jar.sha256
             ```
