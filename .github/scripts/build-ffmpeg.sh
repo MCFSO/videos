@@ -32,10 +32,10 @@ case "$UNAME" in
         PLATFORM_FLAGS="--target-os=mingw32 --enable-w32threads --extra-ldflags=-static"
         ;;
     Linux)
-        PLATFORM_FLAGS="--enable-pthreads"
+        PLATFORM_FLAGS="--enable-pthreads --enable-pic"
         ;;
     Darwin)
-        PLATFORM_FLAGS="--enable-pthreads --disable-xlib"
+        PLATFORM_FLAGS="--enable-pthreads --enable-pic --disable-xlib"
         ;;
     *)
         echo "不认识的平台: $UNAME" >&2
