@@ -25,9 +25,14 @@
 
 ## 1. 玩家的用法
 
-从 [Releases](https://github.com/MCFSO/videos/releases) 下**一个 jar** 就够了，丢进 `.minecraft/mods/`
-（需要 Fabric Loader ≥ 0.20.1 + Fabric API + Architectury API + Java 25）。
-视频放 `<游戏目录>/videos/`，也可以用绝对路径或 http(s) 直链。
+从 [Releases](https://github.com/MCFSO/videos/releases) 下**一个 jar** 就够了，丢进 `.minecraft/mods/`：
+
+| 加载器 | 下哪个 | 还需要 |
+| --- | --- | --- |
+| Fabric | `videos-fabric-*.jar` | Fabric Loader ≥ 0.20.1 + Fabric API + Architectury API |
+| NeoForge | `videos-neoforge-*.jar` | NeoForge ≥ 26.3 + Architectury API |
+
+两者都要 Java 25。视频放 `<游戏目录>/videos/`，也可以用绝对路径或 http(s) 直链。
 
 **五套原生库（裁剪版 FFmpeg）都打在同一个 jar 里**，运行时按 `os.name` / `os.arch` 自动挑，
 释放到 `<游戏目录>/videos-natives/` —— 不用另外放库文件，也不用装 FFmpeg：
@@ -313,7 +318,7 @@ common/
     natives/              FfmpegNative、NativeLib
 fabric/                   客户端命令 /videos；服务端 ServerWallStore、WallSyncService、
                           ServerWallCommands（/videosrv）、VideosNetworking
-neoforge/                 NeoForge 入口（见“已知限制”）
+neoforge/                 NeoForge 接线：VideosNeoForge / NeoPayloads / NeoServerEvents / NeoClientEvents / NeoVideoCommand
 .github/workflows/build.yml  CI：编 FFmpeg + DLL → 打包 jar → 打 tag 时自动发 Release
 .github/scripts/          build-ffmpeg.sh / build-native.sh（本地和 CI 共用）
 docs/PLUGIN_API.md        插件通道与线格式（Paper 插件可直接照这个实现）
@@ -331,5 +336,5 @@ docs/keys/signing-key.asc  提交签名用的公钥
 * 服务端下发的是**网址**，客户端要有这个文件或能访问这个 URL —— 服务器不转发视频内容。
 * 服务端墙定义里的视频进度以服务器时间为准；客户端系统时间和服务器差太多时，
   靠 `serverNowMillis` 校正（差到分钟级也没问题）。
-* **NeoForge 模块未参与本机构建**：`maven.neoforged.net` 本机 DNS 被劫持，无法解析依赖；
-  `neoforge/` 保持模板状态，用 `-PenableNeoForge` 控制是否包含。
+* **Fabric 与 NeoForge 两个 jar 都由 CI 出**：本机 `maven.neoforged.net` 被 DNS 劫持解析不到，
+  所以本地构建默认跳过 NeoForge（`-PenableNeoForge` 打开）；CI 上两个加载器都会编。
