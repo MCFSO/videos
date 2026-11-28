@@ -30,12 +30,15 @@ UNAME=$(uname -s)
 case "$UNAME" in
     MINGW*|MSYS*|CYGWIN*|Windows*|Windows_NT*)
         PLATFORM_FLAGS="--target-os=mingw32 --enable-w32threads --extra-ldflags=-static"
+        OPT_CFLAGS="-O2"
         ;;
     Linux)
         PLATFORM_FLAGS="--enable-pthreads --enable-pic"
+        OPT_CFLAGS="-O2 -fPIC"
         ;;
     Darwin)
         PLATFORM_FLAGS="--enable-pthreads --enable-pic --disable-xlib"
+        OPT_CFLAGS="-O2 -fPIC"
         ;;
     *)
         echo "不认识的平台: $UNAME" >&2
@@ -67,7 +70,7 @@ CFG="
 --enable-parser=h264,hevc,av1,vp9,mpeg4video,mpegvideo,mjpeg,aac,aac_latm,opus,vorbis,flac,mpegaudio,gif
 --enable-swscale
 --enable-swresample
---extra-cflags=-O2
+--extra-cflags="$OPT_CFLAGS"
 "
 
 case "$(uname -m)" in
@@ -84,7 +87,7 @@ if [ -f config.mak ]; then
 else
     echo "=== CONFIGURE ($FF_SRC) ==="
     # shellcheck disable=SC2086
-    ./configure $CFG $PLATFORM_FLAGS 2>&1 | tail -30
+    eval ./configure $CFG $PLATFORM_FLAGS 2>&1 | tail -30
 fi
 
 echo "=== MAKE (-j$JOBS) ==="
