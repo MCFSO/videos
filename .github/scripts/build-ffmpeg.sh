@@ -30,15 +30,12 @@ UNAME=$(uname -s)
 case "$UNAME" in
     MINGW*|MSYS*|CYGWIN*|Windows*|Windows_NT*)
         PLATFORM_FLAGS="--target-os=mingw32 --enable-w32threads --extra-ldflags=-static"
-        OPT_CFLAGS="-O2"
         ;;
     Linux)
-        PLATFORM_FLAGS="--enable-pthreads --enable-pic"
-        OPT_CFLAGS="-O2 -fPIC"
+        PLATFORM_FLAGS="--enable-pthreads --enable-pic --extra-cflags=-fPIC"
         ;;
     Darwin)
-        PLATFORM_FLAGS="--enable-pthreads --enable-pic --disable-xlib"
-        OPT_CFLAGS="-O2 -fPIC"
+        PLATFORM_FLAGS="--enable-pthreads --enable-pic --extra-cflags=-fPIC --disable-xlib"
         ;;
     *)
         echo "不认识的平台: $UNAME" >&2
@@ -70,7 +67,7 @@ CFG="
 --enable-parser=h264,hevc,av1,vp9,mpeg4video,mpegvideo,mjpeg,aac,aac_latm,opus,vorbis,flac,mpegaudio,gif
 --enable-swscale
 --enable-swresample
---extra-cflags="$OPT_CFLAGS"
+--extra-cflags=-O2
 "
 
 case "$(uname -m)" in
@@ -85,7 +82,7 @@ esac
 # 每次都重新 configure：缓存恢复出来的 config.mak 可能记着上一台机器的绝对路径，
 # 复用它会让 Makefile 指向不存在的 SRC_PATH（make: No rule to make target `/fftools/Makefile'）。
 echo "=== CONFIGURE ($FF_SRC) ==="
-    eval ./configure $CFG $PLATFORM_FLAGS 2>&1 | tail -30
+    ./configure $CFG $PLATFORM_FLAGS 2>&1 | tail -30
 
 echo "=== MAKE (-j$JOBS) ==="
 make -j"$JOBS" 2>&1 | tail -20
