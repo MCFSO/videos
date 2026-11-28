@@ -82,13 +82,10 @@ case "$(uname -m)" in
         ;;
 esac
 
-if [ -f config.mak ]; then
-    echo "=== 已有配置，跳过 configure ==="
-else
-    echo "=== CONFIGURE ($FF_SRC) ==="
-    # shellcheck disable=SC2086
+# 每次都重新 configure：缓存恢复出来的 config.mak 可能记着上一台机器的绝对路径，
+# 复用它会让 Makefile 指向不存在的 SRC_PATH（make: No rule to make target `/fftools/Makefile'）。
+echo "=== CONFIGURE ($FF_SRC) ==="
     eval ./configure $CFG $PLATFORM_FLAGS 2>&1 | tail -30
-fi
 
 echo "=== MAKE (-j$JOBS) ==="
 make -j"$JOBS" 2>&1 | tail -20
