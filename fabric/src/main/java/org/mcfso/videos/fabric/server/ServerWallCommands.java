@@ -11,14 +11,14 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import org.mcfso.videos.ExampleMod;
 import org.mcfso.videos.net.RemoteWall;
 
 /**
- * 服务端命令 {@code /videosrv ...}：管理“服务器权威”的视频墙，权限等级 2。
+ * 服务端命令 {@code /videosrv ...}：管理“服务器权威”的视频墙，<b>所有玩家都能用</b>。
  *
  * <p>定义存在世界的 {@code videos-walls.json}，玩家进服由 {@link WallSyncService} 自动下发。</p>
  */
@@ -28,7 +28,7 @@ public final class ServerWallCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext ctx) {
         dispatcher.register(Commands.literal("videosrv")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                // 不设权限门槛：谁都能建墙，否则高并发同步没意义
                 .then(Commands.literal("create")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .then(Commands.argument("width", IntegerArgumentType.integer(1, 64))
@@ -80,11 +80,19 @@ public final class ServerWallCommands {
                     list(c.getSource());
                     return 1;
                 }))
-                .then(Commands.literal("clear").executes(c -> {
-                    ServerWallStore.get().clear();
-                    ok(c.getSource(), "已清空所有服务器视频墙");
-                    return 1;
-                }))
+                .then(Commands.literal("clear")
+                        .executes(c -> {
+                            c.getSource().sendFailure(Component.literal(
+                                    "[videosrv] 这会删掉服务器上所有视频墙，确认请执行 /videosrv clear confirm"));
+                            return 0;
+                        })
+                        .then(Commands.literal("confirm").executes(c -> {
+                            int before = ServerWallStore.get().walls().size();
+                            ServerWallStore.get().clear();
+                            audit(c.getSource(), "clear " + before + " 面墙");
+                            ok(c.getSource(), "已清空 " + before + " 面服务器视频墙");
+                            return 1;
+                        })))
                 .then(Commands.literal("revision").executes(c -> {
                     ok(c.getSource(), "revision=" + ServerWallStore.get().revision()
                             + "，墙 " + ServerWallStore.get().walls().size() + " 面");
@@ -101,6 +109,7 @@ public final class ServerWallCommands {
         RemoteWall wall = RemoteWall.of(0, name, source.getLevel().dimension(), hit.getBlockPos(),
                 hit.getDirection(), width, height, media, true);
         RemoteWall stored = ServerWallStore.get().upsert(wall);
+        audit(source, "create #" + stored.id() + " " + name + " " + width + "x" + height + " " + media);
         ok(source, "已创建服务器视频墙 '" + name + "' #" + stored.id() + "  " + width + "x" + height
                 + "  朝向 " + hit.getDirection().getName() + "  -> " + media);
         return 1;
@@ -112,6 +121,7 @@ public final class ServerWallCommands {
             return noSuchWall(source, name);
         }
         ServerWallStore.get().upsert(wall.withSize(width, height));
+        audit(source, "size " + name + " -> " + width + "x" + height);
         ok(source, "服务器视频墙 '" + name + "' 现在是 " + width + "x" + height);
         return 1;
     }
@@ -127,6 +137,7 @@ public final class ServerWallCommands {
             return 0;
         }
         ServerWallStore.get().upsert(wall.withAnchor(hit.getBlockPos(), hit.getDirection()));
+        audit(source, "move " + name + " -> " + hit.getBlockPos().toShortString());
         ok(source, "服务器视频墙 '" + name + "' 已移到 " + hit.getBlockPos().toShortString());
         return 1;
     }
@@ -137,6 +148,7 @@ public final class ServerWallCommands {
             return noSuchWall(source, name);
         }
         ServerWallStore.get().upsert(wall.withSource(media).withEnabled(true));
+        audit(source, "source " + name + " -> " + media);
         ok(source, "服务器视频墙 '" + name + "' 换成 " + media);
         return 1;
     }
@@ -147,6 +159,7 @@ public final class ServerWallCommands {
             return noSuchWall(source, name);
         }
         ServerWallStore.get().remove(wall.id());
+        audit(source, "remove " + name);
         ok(source, "已删除服务器视频墙 '" + name + "'");
         return 1;
     }
@@ -175,6 +188,7 @@ public final class ServerWallCommands {
             }
         }
         ServerWallStore.get().upsert(next);
+        audit(source, action + " " + name);
         ok(source, "服务器视频墙 '" + name + "' " + action + " @ " + String.format(java.util.Locale.ROOT, "%.1f", seconds) + "s");
         return 1;
     }
@@ -218,6 +232,14 @@ public final class ServerWallCommands {
     private static int noSuchWall(CommandSourceStack source, String name) {
         source.sendFailure(Component.literal("[videosrv] 没有叫 '" + name + "' 的墙"));
         return 0;
+    }
+
+    /** 记一笔是谁操作的（谁都能建墙，出问题要查得到人） */
+    private static void audit(CommandSourceStack source, String action) {
+        String who = source.getPlayer() != null
+                ? source.getPlayer().getGameProfile().name()
+                : source.getTextName();
+        ExampleMod.LOGGER.info("videos: [audit] {} -> {}", who, action);
     }
 
     private static void ok(CommandSourceStack source, String message) {

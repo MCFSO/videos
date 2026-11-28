@@ -1,5 +1,7 @@
 # videos — 把视频贴到任意方块的面上（精简 FFmpeg + JNI + MC 26.3）
 
+[![build](https://github.com/MCFSO/videos/actions/workflows/build.yml/badge.svg)](https://github.com/MCFSO/videos/actions/workflows/build.yml)
+
 用模板工程（Architectury：`common / fabric / neoforge`）搭的 Mod：自己裁剪一份 FFmpeg，
 用 C API 解码，JNI 把每一帧 RGBA 直接写进 Minecraft 的 `NativeImage` 内存，
 再经 `GpuDevice / CommandEncoder` 上传成纹理，最后在 `LevelRenderer#submitFeatures`
@@ -23,8 +25,12 @@
 
 ## 1. 玩家的用法
 
-把 `dist/videos-fabric-1.0.0.jar` 丢进 `.minecraft/mods/`（Fabric Loader ≥ 0.20.1 +
-Fabric API + Architectury API + Java 25）。视频放 `<游戏目录>/videos/`，也可以用绝对路径或 http(s) 直链。
+从 [Releases](https://github.com/MCFSO/videos/releases) 下**一个 jar** 就够了，丢进 `.minecraft/mods/`
+（需要 Fabric Loader ≥ 0.20.1 + Fabric API + Architectury API + Java 25）。
+视频放 `<游戏目录>/videos/`，也可以用绝对路径或 http(s) 直链。
+
+原生库（裁剪版 FFmpeg，Windows x64）**已经打在 jar 里**，运行时自动释放到
+`<游戏目录>/videos-natives/` —— 不用另外放 DLL，也不用装 FFmpeg。
 
 ### 单人 / 自己建墙（`/videos`）
 
@@ -40,16 +46,18 @@ Fabric API + Architectury API + Java 25）。视频放 `<游戏目录>/videos/`�
 /videos help | status
 ```
 
-### 服务器建墙（op，`/videosrv`）—— 所有人都会看到
+### 服务器建墙（`/videosrv`，**所有玩家都能用**）—— 全场同步
 
 ```
 /videosrv create lobby 9 5 https://cdn.example.com/movie.mp4
 /videosrv size lobby 12 7
 /videosrv pause lobby | resume lobby | seek lobby 30 | loop lobby on
-/videosrv list | remove lobby | clear | revision
+/videosrv list | remove lobby | clear confirm | revision
 ```
 
 定义存在 `<世界目录>/videos-walls.json`，重启自动恢复；玩家进服自动同步。
+谁都能建墙（不设权限门槛），每次改动都会在服务端日志留一行 `[audit] <玩家> -> <动作>`；
+`/videosrv clear` 需要再敲一次 `confirm` 才会真删。
 
 ### 客户端配置 `config/videos-client.json`
 
@@ -94,7 +102,7 @@ Fabric API + Architectury API + Java 25）。视频放 `<游戏目录>/videos/`�
 客户端用 `服务器当前时间 − startedAtMillis` 算目标进度，偏差 > 500 ms 才 seek 一次，
 所以全场看到同一帧，而网络上只花几十字节。
 
-**实测体积**（`tools/CompressRatio.java`，不启动游戏）：
+**实测体积**（离线跑出来的数）：
 
 ```
 n=   1  原始=    80  deflate=   86  采用=原始  实际body=    81  每面墙≈81.0 字节
@@ -171,7 +179,7 @@ LevelRendererSubmitMixin  @Inject(LevelRenderer#submitFeatures, TAIL)
 
 ## 5. FFmpeg 精简
 
-`tools/build-ffmpeg.sh`（MinGW-w64 / w64devkit）：
+`.github/scripts/build-ffmpeg.sh`（MinGW-w64 / w64devkit；CI 也用它）：
 
 ```sh
 --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-debug \
@@ -207,13 +215,13 @@ h264,hevc,vp8,vp9,av1,mpeg4,mpeg2video,mjpeg,gif \
 mkdir -p vendor && tar -xjf ffmpeg-snapshot.tar.bz2 -C vendor && mv vendor/ffmpeg-* vendor/ffmpeg
 
 # 2) 裁剪编译（约 5~10 分钟）
-FF_SRC=$PWD/vendor/ffmpeg W64DEVKIT=D:/tools/w64devkit ./tools/build-ffmpeg.sh
+FF_SRC=$PWD/vendor/ffmpeg W64DEVKIT=D:/tools/w64devkit .github/scripts/build-ffmpeg.sh
 
 # 3) JNI DLL
-FF_SRC=$PWD/vendor/ffmpeg W64DEVKIT=D:/tools/w64devkit ./tools/build-native.sh
+FF_SRC=$PWD/vendor/ffmpeg W64DEVKIT=D:/tools/w64devkit .github/scripts/build-native.sh
 
 # 4) 打包
-./gradlew :fabric:build        # → fabric/build/libs/videos-fabric-1.0.0.jar
+./gradlew :fabric:build        # → fabric/build/libs/videos-fabric-1.0.0.jar（DLL 已在 jar 内）
 ```
 
 开发期：
@@ -236,9 +244,9 @@ decoded 40 frames, last pts=1.300s
 audio: read 581632 bytes in 71 chunks (3.03s @48k stereo)
 ```
 
-**② JNI 编组**（`tools/NativeSmokeTest.java`）：`decoded 30 frames, lastPts=966667us` / `after seek(2s): pts=2000000` / `OK`
+**② JNI 编组**（JNI 直接调用，不启动游戏）：`decoded 30 frames, lastPts=966667us` / `after seek(2s): pts=2000000` / `OK`
 
-**③ 同步包体积与回环**（`tools/SyncRoundTripTest.java` + `CompressRatio.java`）：
+**③ 同步包体积与回环**（离线编码/解码回环）：
 
 ```
 单面墙 rev=1   body=57  包数=1 实际发送=78 字节    回环: 墙=1 删除=0 startedAt=-42000 paused=false
@@ -264,9 +272,9 @@ videos[selftest] live walls=1 specs=0 remote=1 rev=2
 ```
 
 **⑤ 音频链路**：打开 48k/2ch 输出、写出 16384 字节 PCM；离线版
-`tools/AudioSmokeTest.java` 也能单独跑通（`error=null`）。
+不启动游戏也能单独验证打开音轨（`error=null`）。
 
-**⑥ 命令树 / 几何模型**（`tools/CommandTreeTest.java`，不启动游戏）：
+**⑥ 命令树 / 几何模型**（Brigadier 离线解析）：
 
 ```
 subcommands: clear create help list move pause play reload remove resume seek size source status stop volume
@@ -298,8 +306,8 @@ common/
 fabric/                   客户端命令 /videos；服务端 ServerWallStore、WallSyncService、
                           ServerWallCommands（/videosrv）、VideosNetworking
 neoforge/                 NeoForge 入口（见“已知限制”）
-tools/                    build-ffmpeg.sh / build-native.sh / NativeSmokeTest /
-                          CommandTreeTest / SyncRoundTripTest / CompressRatio / AudioSmokeTest
+.github/workflows/build.yml  CI：编 FFmpeg + DLL → 打包 jar → 打 tag 时自动发 Release
+.github/scripts/          build-ffmpeg.sh / build-native.sh（本地和 CI 共用）
 docs/PLUGIN_API.md        插件通道与线格式（Paper 插件可直接照这个实现）
 ```
 
@@ -307,7 +315,7 @@ docs/PLUGIN_API.md        插件通道与线格式（Paper 插件可直接照这
 
 ## 9. 已知限制
 
-* **只编了 Windows x64 原生库**；Linux/macOS 需要各跑一遍 `tools/build-native.sh`。
+* **只编了 Windows x64 原生库**；Linux/macOS 需要各跑一遍 `.github/scripts/build-native.sh`。
 * **没有硬件解码**：1080p 用 CPU 切片解码够用；4K 建议把 `maxWidth` 压到 1280~1920。
 * **墙只支持轴对齐矩形平面**（六个朝向之一），不支持斜面/曲面/自由顶点。
 * 服务端下发的是**网址**，客户端要有这个文件或能访问这个 URL —— 服务器不转发视频内容。

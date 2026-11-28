@@ -9,9 +9,14 @@ run/
 *.iml
 .vscode/
 
-# FFmpeg 源码与构建产物（体积大，按 README 自行解压/编译）
+# FFmpeg 源码与构建产物（体积大，CI 负责编译并打进 jar）
 vendor/
 tools/ffmpeg-*/
+
+# 原生库属于构建产物：CI 编译后放进 jar，不进仓库
+common/src/main/resources/natives/**/*.dll
+common/src/main/resources/natives/**/*.so
+common/src/main/resources/natives/**/*.dylib
 
 # 本地媒体（只忽略根目录的 videos/，别把 org.mcfso.videos 包也忽略掉）
 /videos/

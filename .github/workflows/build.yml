@@ -1,0 +1,136 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # ① 从源码编出裁剪版 FFmpeg + JNI 动态库。DLL 不单独发布，会被打进 jar。
+  native:
+    name: native (windows x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSYS2 / MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-binutils
+            mingw-w64-x86_64-nasm
+            mingw-w64-x86_64-make
+            make
+            curl
+            tar
+            xz
+            diffutils
+            pkg-config
+
+      - name: Cache FFmpeg tree
+        uses: actions/cache@v4
+        with:
+          path: vendor/ffmpeg
+          key: ffmpeg-${{ runner.os }}-9.1-${{ hashFiles('.github/scripts/build-ffmpeg.sh') }}
+
+      - name: Build trimmed FFmpeg 9.1
+        shell: msys2 {0}
+        run: |
+          set -e
+          mkdir -p vendor
+          if [ ! -x vendor/ffmpeg/configure ]; then
+            echo "== 下载 ffmpeg 9.1 =="
+            curl -L --retry 3 -o vendor/ffmpeg.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+            tar -xJf vendor/ffmpeg.tar.xz -C vendor
+            mv vendor/ffmpeg-9.1 vendor/ffmpeg
+            rm -f vendor/ffmpeg.tar.xz
+          else
+            echo "== 命中缓存 =="
+          fi
+          FF_SRC="$PWD/vendor/ffmpeg" JOBS=4 .github/scripts/build-ffmpeg.sh
+
+      - name: Build JNI DLL
+        shell: msys2 {0}
+        run: |
+          set -e
+          FF_SRC="$PWD/vendor/ffmpeg" .github/scripts/build-native.sh
+          ls -la common/src/main/resources/natives/windows-x64/
+
+      - name: Upload DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-ffmpeg-dll
+          path: common/src/main/resources/natives/windows-x64/videos_ffmpeg.dll
+          if-no-files-found: error
+
+  # ② 打包：产物只有一个 jar，DLL 在 jar 内（运行时自动释放到 gameDir/videos-natives/）
+  build:
+    name: jar
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Put DLL into resources
+        uses: actions/download-artifact@v4
+        with:
+          name: videos-ffmpeg-dll
+          path: common/src/main/resources/natives/windows-x64/
+
+      - name: Build
+        run: ./gradlew :fabric:build --console=plain
+
+      - name: Locate jar
+        id: jar
+        run: |
+          set -e
+          JAR=$(ls fabric/build/libs/videos-fabric-*.jar | grep -vE -- '-dev\.jar|-sources\.jar' | head -1)
+          echo "path=$JAR" >> "$GITHUB_OUTPUT"
+          echo "found: $JAR ($(du -h "$JAR" | cut -f1))"
+
+      - name: Verify DLL is inside the jar
+        run: |
+          set -e
+          JAR="${{ steps.jar.outputs.path }}"
+          unzip -l "$JAR" | grep -E "natives/windows-x64"
+          unzip -l "$JAR" | grep -q "natives/windows-x64/videos_ffmpeg.dll" || { echo "DLL 没进 jar"; exit 1; }
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-fabric
+          path: ${{ steps.jar.outputs.path }}
+          if-no-files-found: error
+
+      - name: Attach jar to release (tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.jar.outputs.path }}
+          generate_release_notes: true
+          body: |
+            下这一个 jar 就够了：丢进 `.minecraft/mods/`。
+            需要 Fabric Loader 0.20.1+、Fabric API、Architectury API、Java 25。
+
+            原生库（裁剪版 FFmpeg，Windows x64）已经打在 jar 里，运行时自动释放到
+            `gameDir/videos-natives/`，不需要额外放文件。
+
+            **不会用 / 想自己建屏幕**：准星对着方块，`/videos create <名字> <宽> <高> <媒体>`。
+            服务器想统一建墙用 `/videosrv`（所有人都能用）。
