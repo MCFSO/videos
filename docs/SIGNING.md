@@ -75,10 +75,18 @@ gpg --armor --export <指纹> > docs/keys/signing-key.asc
 ## 现在的状态
 
 ```
-a79ce09 G CI 多平台矩阵：五个平台各编一份精简 FFmpeg，全塞进同一个 jar
-6d4265a G 签名：提交/标签改用 ed25519 GPG 公钥
-782371e N ci: setup-java v5、收敛 msys2 弃用告警      ← 配好密钥前的最后一个提交
-deff20a G / videosrv 对所有玩家开放；删掉 tools/dist
+$ git log --format="%h %G? %s" -3
+d5b452b G CI 修复：Linux 的 .so 用 -Wl,-Bsymbolic 链接
+2e1a4be G CI 修复：只缓存 FFmpeg tarball
+9e814dc G CI 修复：-fPIC 改用不带宽格的 --extra-cflags=-fPIC
+
+$ git log --format="%G?" | grep -c G
+14        # 16 个提交里 14 个签名有效，剩下 2 个是配密钥之前的旧提交
 ```
 
-`v1.0.0` 是签名标签（`git tag -s`）。
+`v1.0.0` 是签名标签（`git tag -s`）：
+
+```
+$ git verify-tag v1.0.0
+gpg: Good signature from "YG <1400619125@qq.com>" [ultimate]
+```
