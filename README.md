@@ -309,6 +309,8 @@ neoforge/                 NeoForge 入口（见“已知限制”）
 .github/workflows/build.yml  CI：编 FFmpeg + DLL → 打包 jar → 打 tag 时自动发 Release
 .github/scripts/          build-ffmpeg.sh / build-native.sh（本地和 CI 共用）
 docs/PLUGIN_API.md        插件通道与线格式（Paper 插件可直接照这个实现）
+docs/SIGNING.md          签名与校验（GPG 提交/标签 + Sigstore 产物签名）
+docs/keys/signing-key.asc  提交签名用的公钥
 ```
 
 ---

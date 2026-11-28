@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write       # cosign keyless 签名 / provenance 的 OIDC 令牌
+  attestations: write   # actions/attest-build-provenance
 
 jobs:
   # ① 从源码编出裁剪版 FFmpeg + JNI 动态库。DLL 不单独发布，会被打进 jar。
@@ -113,18 +115,51 @@ jobs:
           unzip -l "$JAR" | grep -E "natives/windows-x64"
           unzip -l "$JAR" | grep -q "natives/windows-x64/videos_ffmpeg.dll" || { echo "DLL 没进 jar"; exit 1; }
 
+      # ---- 签名：cosign keyless（Sigstore）+ GitHub 构建证明 ----
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: 'v2.4.1'
+
+      - name: Sign jar (keyless, OIDC)
+        run: |
+          set -e
+          JAR="${{ steps.jar.outputs.path }}"
+          sha256sum "$JAR" > "$JAR.sha256"
+          cosign sign-blob --yes "$JAR" \
+            --output-signature "$JAR.sig" \
+            --output-certificate "$JAR.pem"
+          ls -la "$JAR" "$JAR.sig" "$JAR.pem" "$JAR.sha256"
+          echo "---- 校验（本地立刻验一遍） ----"
+          cosign verify-blob --yes "$JAR" --signature "$JAR.sig" --certificate "$JAR.pem" \
+            --certificate-identity-regexp "https://github.com/${{ github.repository }}/.*" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.jar.outputs.path }}
+
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
           name: videos-fabric
-          path: ${{ steps.jar.outputs.path }}
+          path: |
+            ${{ steps.jar.outputs.path }}
+            ${{ steps.jar.outputs.path }}.sig
+            ${{ steps.jar.outputs.path }}.pem
+            ${{ steps.jar.outputs.path }}.sha256
           if-no-files-found: error
 
       - name: Attach jar to release (tag push)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.jar.outputs.path }}
+          files: |
+            ${{ steps.jar.outputs.path }}
+            ${{ steps.jar.outputs.path }}.sig
+            ${{ steps.jar.outputs.path }}.pem
+            ${{ steps.jar.outputs.path }}.sha256
           generate_release_notes: true
           body: |
             下这一个 jar 就够了：丢进 `.minecraft/mods/`。
@@ -135,3 +170,20 @@ jobs:
 
             **不会用 / 想自己建屏幕**：准星对着方块，`/videos create <名字> <宽> <高> <媒体>`。
             服务器想统一建墙用 `/videosrv`（所有人都能用）。
+
+            ### 校验这个 jar 是 CI 编出来的
+
+            ```bash
+            # ① GitHub 构建证明（不需要装东西，gh ≥ 2.49）
+            gh attestation verify videos-fabric-1.0.0.jar --repo MCFSO/videos
+
+            # ② Sigstore 无密钥签名（cosign ≥ 2.0）
+            cosign verify-blob videos-fabric-1.0.0.jar \
+              --signature videos-fabric-1.0.0.jar.sig \
+              --certificate videos-fabric-1.0.0.jar.pem \
+              --certificate-identity-regexp "https://github.com/MCFSO/videos/.*" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+            # ③ 最省事的：比对哈希
+            sha256sum -c videos-fabric-1.0.0.jar.sha256
+            ```
