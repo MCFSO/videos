@@ -52,7 +52,8 @@ case "$UNAME" in
     Linux)
         DEFAULT_TARGET="linux-$BITS"
         LIBFILE="libvideos_ffmpeg.so"
-        SHARED="-shared -fPIC"
+        # -Bsymbolic：FFmpeg 的 x86/neon 汇编对象不是 PIC，绑成本地符号才能链进 .so
+        SHARED="-shared -fPIC -Wl,-Bsymbolic"
         SYSLIBS="-lm -lpthread -ldl"
         EXE=""
         JNI_OS="linux"
