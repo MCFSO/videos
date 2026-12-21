@@ -523,15 +523,17 @@ public final class QuickControlScreen extends Screen {
         boolean hoverInside = scrubbing || mouseInsideSlider;
         boolean ready = entry != null && entry.player().durationMicros() > 0L;
 
-        UiDraw.shadow(g, 0, 0, W, H, 12);
-        UiDraw.roundRect(g, 0, 0, W, H, 12, 0xF21D1D21);
-        UiDraw.roundOutline(g, 0, 0, W, H, 12, 1, 0x55FFFFFF);
+        // Material Design 3 compact surface: surfaceContainerHigh pill + M3 state layers.
+        UiDraw.shadow(g, 0, 0, W, H, 20);
+        UiDraw.roundRect(g, 0, 0, W, H, 20, M3.alpha(M3.SURFACE_CONTAINER_HIGH, 0.96f));
+        UiDraw.roundOutline(g, 0, 0, W, H, 20, 1, M3.OUTLINE_VARIANT);
 
         // 播放 / 暂停
         boolean playHover = inside(mx, my, PLAY_CX, CY, PLAY_R + 2);
-        int playColor = !ready ? 0xFF4A4A50 : playHover ? 0xFFFFA033 : 0xFFFF8800;
+        int playColor = !ready ? M3.alpha(M3.ON_SURFACE, M3.DISABLED_CONTAINER)
+                : playHover ? M3.layer(M3.PRIMARY, M3.ON_PRIMARY, M3.STATE_HOVER) : M3.PRIMARY;
         UiDraw.circle(g, PLAY_CX, CY, PLAY_R, playColor);
-        int playIcon = ready ? 0xFF17171A : 0x88FFFFFF;
+        int playIcon = ready ? M3.ON_PRIMARY : M3.alpha(M3.ON_SURFACE, M3.DISABLED_CONTENT);
         if (ready && isPlaying()) {
             UiDraw.pauseIcon(g, PLAY_CX, CY, 12, playIcon);
         } else {
@@ -542,12 +544,12 @@ public final class QuickControlScreen extends Screen {
         boolean backHover = inside(mx, my, BACK_CX, CY, 13);
         boolean fwdHover = inside(mx, my, FWD_CX, CY, 13);
         if (backHover) {
-            UiDraw.circle(g, BACK_CX, CY, 13, 0x22FFFFFF);
+            UiDraw.circle(g, BACK_CX, CY, 13, M3.alpha(M3.ON_SURFACE, M3.STATE_HOVER));
         }
         if (fwdHover) {
-            UiDraw.circle(g, FWD_CX, CY, 13, 0x22FFFFFF);
+            UiDraw.circle(g, FWD_CX, CY, 13, M3.alpha(M3.ON_SURFACE, M3.STATE_HOVER));
         }
-        int skipColor = ready ? 0xFFE4E4E7 : 0x66FFFFFF;
+        int skipColor = ready ? M3.ON_SURFACE : M3.alpha(M3.ON_SURFACE, M3.DISABLED_CONTENT);
         UiDraw.skipIcon(g, BACK_CX, CY, 11, false, skipColor);
         UiDraw.skipIcon(g, FWD_CX, CY, 11, true, skipColor);
 
@@ -556,44 +558,45 @@ public final class QuickControlScreen extends Screen {
         long dur = duration();
         String current = VideoFormat.time(pos);
         String total = VideoFormat.time(dur);
-        UiDraw.text(g, font, current, CURRENT_X, CY - 4.5f, scrubbing ? 0xFFFFB65C : 0xFFC9C9CE, 1f);
-        UiDraw.text(g, font, total, TOTAL_X, CY - 4.5f, 0xFF9C9CA2, 1f);
+        UiDraw.text(g, font, current, CURRENT_X, CY - 4.5f, scrubbing ? M3.TERTIARY : M3.ON_SURFACE_VARIANT, 1f);
+        UiDraw.text(g, font, total, TOTAL_X, CY - 4.5f, M3.alpha(M3.ON_SURFACE_VARIANT, 0.78f), 1f);
 
         // 进度条
         float ratio = dur > 0L ? Math.max(0f, Math.min(1f, (float) ((double) pos / dur))) : 0f;
         float hx = TRACK_X + ratio * TRACK_W;
-        UiDraw.roundRect(g, TRACK_X, CY - 2, TRACK_W, 4, 2, 0xFF4E4E54);
+        int accent = scrubbing ? M3.TERTIARY : M3.PRIMARY;
+        UiDraw.roundRect(g, TRACK_X, CY - 2, TRACK_W, 4, 2, M3.SECONDARY_CONTAINER);
         if (ratio > 0f) {
-            UiDraw.roundRect(g, TRACK_X, CY - 2, Math.max(4, Math.round(ratio * TRACK_W)), 4, 2, 0xFFFF8800);
+            UiDraw.roundRect(g, TRACK_X, CY - 2, Math.max(4, Math.round(ratio * TRACK_W)), 4, 2, accent);
         }
         if (ready) {
             if (hoverInside) {
-                UiDraw.circle(g, Math.round(hx), CY, 10, 0x33FF8800);
+                UiDraw.circle(g, Math.round(hx), CY, 12, M3.alpha(accent, 0.10f));
             }
-            int knob = hoverInside ? 6 : 5;
-            UiDraw.circle(g, Math.round(hx), CY, knob, scrubbing ? 0xFFFFB65C : 0xFFFF8A00);
+            // ModernUI SliderThumbDrawable: vertical 4dp bar, narrows to 2dp while pressed/dragging
+            int handleWidth = scrubbing ? 2 : 4;
+            UiDraw.roundRect(g, Math.round(hx) - handleWidth / 2, CY - 12, handleWidth, 24, 1, accent);
         } else if (entry == null) {
             String text = "没在解码的视频墙 · F10 / Esc 关闭";
             UiDraw.text(g, font, text, (TRACK_X + TRACK_X + TRACK_W) / 2f - font.width(text) / 2f,
-                    CY - 4.5f, 0xFF9C9CA2, 1f);
+                    CY - 4.5f, M3.ON_SURFACE_VARIANT, 1f);
         }
 
         // 关闭
         boolean closeHover = inside(mx, my, CLOSE_CX, CY, 14);
         if (closeHover) {
-            UiDraw.circle(g, CLOSE_CX, CY, 13, 0x22FFFFFF);
+            UiDraw.circle(g, CLOSE_CX, CY, 13, M3.alpha(M3.ON_SURFACE, M3.STATE_HOVER));
         }
-        UiDraw.closeIcon(g, CLOSE_CX, CY, 8, 0xFFC9C9CE);
+        UiDraw.closeIcon(g, CLOSE_CX, CY, 8, M3.ON_SURFACE_VARIANT);
 
-        // 操作反馈（进度条上方的小 toast）
+        // 操作反馈：M3 snackbar（反向色），显示在进度条上方
         if (flashMessage != null && System.currentTimeMillis() < flashUntil) {
             int textWidth = font.width(flashMessage);
             int toastWidth = textWidth + 20;
             int tx = (W - toastWidth) / 2;
             int ty = -24;
-            UiDraw.roundRect(g, tx, ty, toastWidth, 17, 8, 0xF0202024);
-            UiDraw.roundOutline(g, tx, ty, toastWidth, 17, 8, 1, 0xFFFF8800);
-            UiDraw.text(g, font, flashMessage, tx + 10, ty + 4, 0xFFFFB65C, 1f);
+            UiDraw.roundRect(g, tx, ty, toastWidth, 17, 8, M3.INVERSE_SURFACE);
+            UiDraw.text(g, font, flashMessage, tx + 10, ty + 4, M3.INVERSE_ON_SURFACE, 1f);
         }
     }
 

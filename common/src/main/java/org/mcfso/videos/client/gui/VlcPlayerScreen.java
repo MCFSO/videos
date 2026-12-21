@@ -35,7 +35,8 @@ import org.mcfso.videos.net.RemoteWall;
 import org.mcfso.videos.player.VideoPlayer;
 
 /**
- * V 打开的 VLC 风格主界面：媒体库（游戏目录 videos/ 下的本地文件）、已存在的视频墙、
+ * V 打开的主界面：布局/流程参考 VLC，视觉是 Material Design 3 baseline dark。
+ * 媒体库（游戏目录 videos/ 下的本地文件）、已存在的视频墙、
  * 输出区域和传输控制。**真正的画面始终在方块面上**；这里不放第二块视频预览，只做本地播放器式的选片、选区域、播放/音量/进度。
  *
  * <p>新建播放：点「选择区域」→ 在世界里用准星左键两个对角方块（右键撤销、V 取消）→
@@ -102,22 +103,26 @@ public final class VlcPlayerScreen extends Screen {
 
     private static final long STEP_MICROS = 10_000_000L;
 
-    // VLC-inspired dark palette (not VLC's assets)
-    private static final int BG = 0xFF1F1F23;
-    private static final int TITLE_BG = 0xFF161619;
-    private static final int MENU_BG = 0xFF222226;
-    private static final int TOOL_BG = 0xFF2A2A2F;
-    private static final int PANEL = 0xFF1A1A1E;
-    private static final int PANEL_BORDER = 0xFF3A3A41;
-    private static final int ROW_HOVER = 0x14FFFFFF;
-    private static final int TEXT = 0xFFF0F0F2;
-    private static final int DIM = 0xFFB0B0B8;
-    private static final int FAINT = 0xFF777780;
-    private static final int ORANGE = 0xFFFF8800;
-    private static final int ORANGE_HI = 0xFFFFA23A;
-    private static final int ORANGE_DARK = 0xFF1B1B1E;
-    private static final int ORANGE_SOFT = 0x33FF8800;
-    private static final int ORANGE_OUTLINE = 0xFF7A4A12;
+    // Material Design 3 baseline dark tokens. Only the *layout* follows the VLC-style desktop player
+    // (menu bar, toolbar, playlist, seek row, status bar) — no VLC colours or assets.
+    private static final int BG = M3.SURFACE_CONTAINER;
+    private static final int TITLE_BG = M3.SURFACE_CONTAINER_HIGHEST;
+    private static final int MENU_BG = M3.SURFACE_CONTAINER_HIGHEST;
+    private static final int TOOL_BG = M3.SURFACE_CONTAINER_HIGH;
+    private static final int PANEL = M3.SURFACE_CONTAINER_LOW;
+    private static final int PANEL_BORDER = M3.OUTLINE_VARIANT;
+    private static final int ROW_HOVER = M3.alpha(M3.ON_SURFACE, M3.STATE_HOVER);
+    private static final int TEXT = M3.ON_SURFACE;
+    private static final int DIM = M3.ON_SURFACE_VARIANT;
+    private static final int FAINT = M3.OUTLINE;
+    private static final int ACCENT = M3.PRIMARY;
+    private static final int ACCENT_HI = M3.PRIMARY;
+    private static final int ACCENT_HOVER = M3.layer(M3.PRIMARY, M3.ON_PRIMARY, M3.STATE_HOVER);
+    private static final int ON_ACCENT = M3.ON_PRIMARY;
+    private static final int ACCENT_SOFT = M3.alpha(M3.PRIMARY, 0.16f);
+    private static final int ACCENT_OUTLINE = M3.alpha(M3.PRIMARY, 0.55f);
+    private static final int FIELD_BG = M3.SURFACE_CONTAINER;
+    private static final int DIVIDER = M3.OUTLINE_VARIANT;
 
     private enum MenuAction {
         SELECT_REGION, REFRESH_LIBRARY, CLEAR_REGION, CLOSE_MENU,
@@ -669,15 +674,15 @@ public final class VlcPlayerScreen extends Screen {
 
         // 标题栏
         if (y <= TITLE_H) {
-            if (inside(x, y, 536, 2, 18, 20)) {
+            if (inside(x, y, 532, 0, 28, 24)) {
                 onClose();
                 return true;
             }
-            if (inside(x, y, 512, 2, 18, 20)) {
+            if (inside(x, y, 508, 0, 28, 24)) {
                 statusMessage = "窗口已适配屏幕大小";
                 return true;
             }
-            if (inside(x, y, 488, 2, 18, 20)) {
+            if (inside(x, y, 480, 0, 28, 24)) {
                 // 最小化：缩成 F10 小控制条
                 minecraft.gui.setScreen(new QuickControlScreen(selectedWallKey));
                 return true;
@@ -1054,15 +1059,16 @@ public final class VlcPlayerScreen extends Screen {
         float mx = logicalMouseX;
         float my = logicalMouseY;
 
-        UiDraw.shadow(g, 0, 0, W, H, 8);
-        UiDraw.roundRect(g, 0, 0, W, H, 6, BG);
-        g.fill(1, 1, W - 1, TITLE_H, TITLE_BG);
-        g.fill(1, MENU_Y, W - 1, MENU_Y + MENU_H, MENU_BG);
-        g.fill(1, TOOL_Y, W - 1, TOOL_Y + TOOL_H, TOOL_BG);
-        g.fill(1, SEEK_ROW_Y, W - 1, SEEK_ROW_Y + 20, BG);
-        g.fill(1, STATUS_Y, W - 1, H - 1, TITLE_BG);
-        g.fill(1, STATUS_Y - 1, W - 1, STATUS_Y, PANEL_BORDER);
-        UiDraw.roundOutline(g, 0, 0, W, H, 6, 1, 0xFF44444C);
+        // M3 modal-like window: surfaceContainer, extra-large corners, tonal top band.
+        UiDraw.shadow(g, 0, 0, W, H, M3.SHAPE_EXTRA_LARGE);
+        UiDraw.roundRect(g, 0, 0, W, H, M3.SHAPE_EXTRA_LARGE, BG);
+        UiDraw.roundRect(g, 0, 0, W, TOOL_Y + TOOL_H, M3.SHAPE_EXTRA_LARGE, TITLE_BG);
+        g.fill(0, TITLE_H, W, TOOL_Y, TITLE_BG);
+        g.fill(0, TOOL_Y, W, TOOL_Y + TOOL_H, TOOL_BG);
+        UiDraw.roundRect(g, 0, STATUS_Y, W, H - STATUS_Y, M3.SHAPE_EXTRA_LARGE, TOOL_BG);
+        g.fill(0, STATUS_Y, W, STATUS_Y + M3.SHAPE_EXTRA_LARGE, TOOL_BG);
+        g.fill(16, STATUS_Y, W - 16, STATUS_Y + 1, M3.OUTLINE_VARIANT);
+        UiDraw.roundOutline(g, 0, 0, W, H, M3.SHAPE_EXTRA_LARGE, 1, M3.OUTLINE_VARIANT);
 
         drawTitleBar(g, font, mx, my);
         drawMenuBar(g, font, mx, my);
@@ -1075,21 +1081,26 @@ public final class VlcPlayerScreen extends Screen {
     }
 
     private void drawTitleBar(GuiGraphicsExtractor g, Font font, float mx, float my) {
-        UiDraw.roundRect(g, 8, 4, 16, 16, 4, ORANGE);
-        UiDraw.playIcon(g, 16, 12, 9, ORANGE_DARK);
-        UiDraw.text(g, font, "Videos Player", 30, 8, TEXT, 1.05f);
+        UiDraw.roundRect(g, 8, 4, 16, 16, 8, ACCENT);
+        UiDraw.playIcon(g, 16, 12, 9, ON_ACCENT);
+        UiDraw.text(g, font, "Videos Player", 30, 7, TEXT, 1.12f);
         String sub = "方块视频播放器";
-        UiDraw.text(g, font, sub, 30 + UiDraw.textWidth(font, "Videos Player", 1.05f) + 12, 9, FAINT, 0.95f);
+        UiDraw.text(g, font, sub, 30 + UiDraw.textWidth(font, "Videos Player", 1.12f) + 12, 9, DIM, 0.95f);
 
-        // VLC 式窗口按钮：最小化缩成 F10 小控制条，最大化提示已适配，关闭退出
+        // M3 标准图标按钮：最小化缩成 F10 小控制条，最大化提示已适配，关闭退出
         int dashX = 496;
-        UiDraw.line(g, dashX, 12, dashX + 8, 12, 1.6f, DIM);
-        UiDraw.roundOutline(g, 520, 8, 8, 8, 1, 1, DIM);
-        int closeHoverColor = inside(mx, my, 536, 2, 18, 20) ? 0x55FF5555 : DIM;
-        if (inside(mx, my, 536, 2, 18, 20)) {
-            UiDraw.roundRect(g, 536, 2, 18, 20, 4, 0x44FF5555);
+        if (inside(mx, my, 480, 0, 28, 24)) {
+            UiDraw.circle(g, dashX + 4, 12, 12, M3.alpha(M3.ON_SURFACE, M3.STATE_HOVER));
         }
-        UiDraw.closeIcon(g, 544, 12, 8, closeHoverColor);
+        if (inside(mx, my, 508, 0, 28, 24)) {
+            UiDraw.circle(g, 522, 12, 12, M3.alpha(M3.ON_SURFACE, M3.STATE_HOVER));
+        }
+        if (inside(mx, my, 532, 0, 28, 24)) {
+            UiDraw.circle(g, 546, 12, 12, M3.ERROR_CONTAINER);
+        }
+        UiDraw.line(g, dashX, 12, dashX + 8, 12, 1.6f, DIM);
+        UiDraw.roundOutline(g, 518, 8, 8, 8, 2, 1, DIM);
+        UiDraw.closeIcon(g, 546, 12, 8, inside(mx, my, 532, 0, 28, 24) ? M3.ON_ERROR_CONTAINER : DIM);
     }
 
     private void drawMenuBar(GuiGraphicsExtractor g, Font font, float mx, float my) {
@@ -1100,9 +1111,11 @@ public final class VlcPlayerScreen extends Screen {
             float w = font.width(label);
             boolean hover = inside(mx, my, x - 6, MENU_Y, w + 12, MENU_H);
             if (hover || label.equals(openMenu)) {
-                g.fill(Math.round(x - 6), MENU_Y + 1, Math.round(x + w + 6), MENU_Y + MENU_H - 1, label.equals(openMenu) ? 0x33FF8800 : 0x18FFFFFF);
+                UiDraw.roundRect(g, Math.round(x - 6), MENU_Y + 1, Math.round(w + 12), MENU_H - 2, 9,
+                        label.equals(openMenu) ? M3.SECONDARY_CONTAINER : ROW_HOVER);
             }
-            UiDraw.text(g, font, label, x, MENU_Y + 5, label.equals(openMenu) ? ORANGE_HI : TEXT, 1f);
+            UiDraw.text(g, font, label, x, MENU_Y + 5,
+                    label.equals(openMenu) ? M3.ON_SECONDARY_CONTAINER : TEXT, 1f);
             hits.add(new LabelHit(label, x - 6, x + w + 6));
             x += w + 20;
         }
@@ -1113,12 +1126,12 @@ public final class VlcPlayerScreen extends Screen {
         boolean hasWall = wallItem(selectedWallKey) != null;
 
         boolean playHover = Math.abs(mx - 24) <= 16 && Math.abs(my - TOOL_CY) <= 17;
-        UiDraw.circle(g, 24, TOOL_CY, 15, playHover ? ORANGE_HI : ORANGE);
+        UiDraw.circle(g, 24, TOOL_CY, 15, playHover ? ACCENT_HOVER : ACCENT);
         boolean playing = entry() != null && !entry().player().isPaused();
         if (playing) {
-            UiDraw.pauseIcon(g, 24, TOOL_CY, 12, ORANGE_DARK);
+            UiDraw.pauseIcon(g, 24, TOOL_CY, 12, ON_ACCENT);
         } else {
-            UiDraw.playIcon(g, 25, TOOL_CY, 13, ORANGE_DARK);
+            UiDraw.playIcon(g, 25, TOOL_CY, 13, ON_ACCENT);
         }
 
         drawToolIconCircle(g, mx, my, 52, TOOL_CY, "back");
@@ -1127,11 +1140,11 @@ public final class VlcPlayerScreen extends Screen {
         UiDraw.skipIcon(g, 78, TOOL_CY, 11, true, TEXT);
         boolean stopHover = Math.abs(mx - 100) <= 13 && Math.abs(my - TOOL_CY) <= 15;
         if (stopHover) {
-            UiDraw.circle(g, 100, TOOL_CY, 13, 0x22FFFFFF);
+            UiDraw.circle(g, 100, TOOL_CY, 13, ROW_HOVER);
         }
-        UiDraw.roundRect(g, 95, TOOL_CY - 5, 10, 10, 1, hasWall ? TEXT : FAINT);
+        UiDraw.roundRect(g, 94, TOOL_CY - 6, 12, 12, 3, hasWall ? TEXT : FAINT);
 
-        g.fill(114, 47, 115, 73, PANEL_BORDER);
+        UiDraw.roundRect(g, 114, 48, 1, 24, 0, M3.OUTLINE_VARIANT);
 
         drawButton(g, font, BTN_SELECT_X, BTN_Y, BTN_SELECT_W, BTN_H, "选择区域", true, inside(mx, my, BTN_SELECT_X, BTN_Y, BTN_SELECT_W, BTN_H), true);
         drawButton(g, font, BTN_STREAM_X, BTN_Y, BTN_STREAM_W, BTN_H, "网络串流", false, inside(mx, my, BTN_STREAM_X, BTN_Y, BTN_STREAM_W, BTN_H), true);
@@ -1142,16 +1155,23 @@ public final class VlcPlayerScreen extends Screen {
         float volume = currentVolume();
         int fill = Math.round(VOL_W * volume);
         boolean volHover = inside(mx, my, VOL_X - 4, 48, VOL_W + 8, 24);
-        UiDraw.roundRect(g, VOL_X, TOOL_CY - 2, VOL_W, 4, 2, PANEL_BORDER);
+        UiDraw.roundRect(g, VOL_X, TOOL_CY - 2, VOL_W, 4, 2, M3.OUTLINE_VARIANT);
         if (fill > 0) {
-            UiDraw.roundRect(g, VOL_X, TOOL_CY - 2, Math.max(4, fill), 4, 2, selectedWallKey != null ? ORANGE : FAINT);
+            UiDraw.roundRect(g, VOL_X, TOOL_CY - 2, Math.max(4, fill), 4, 2, selectedWallKey != null ? ACCENT : FAINT);
         }
-        UiDraw.circle(g, VOL_X + fill, TOOL_CY, volHover ? 4 : 3, selectedWallKey != null ? ORANGE_HI : FAINT);
+        if (volHover || draggingVolume) {
+            UiDraw.circle(g, VOL_X + fill, TOOL_CY, 8,
+                    selectedWallKey != null ? M3.alpha(ACCENT, 0.10f) : M3.alpha(FAINT, 0.10f));
+        }
+        int volHandleWidth = draggingVolume ? 2 : 4;
+        int volHandleHeight = draggingVolume ? 16 : 12;
+        UiDraw.roundRect(g, VOL_X + fill - volHandleWidth / 2, TOOL_CY - volHandleHeight / 2,
+                volHandleWidth, volHandleHeight, 1, selectedWallKey != null ? ACCENT : FAINT);
     }
 
     private void drawToolIconCircle(GuiGraphicsExtractor g, float mx, float my, int cx, int cy, String kind) {
         if (Math.abs(mx - cx) <= 13 && Math.abs(my - cy) <= 15) {
-            UiDraw.circle(g, cx, cy, 13, 0x22FFFFFF);
+            UiDraw.circle(g, cx, cy, 13, ROW_HOVER);
         }
     }
 
@@ -1161,20 +1181,24 @@ public final class VlcPlayerScreen extends Screen {
         int foreground;
         int border;
         if (!enabled) {
-            background = 0xFF28282D;
-            foreground = FAINT;
-            border = PANEL_BORDER;
+            background = M3.alpha(M3.ON_SURFACE, M3.DISABLED_CONTAINER);
+            foreground = M3.alpha(M3.ON_SURFACE, M3.DISABLED_CONTENT);
+            border = 0;
         } else if (primary) {
-            background = hover ? ORANGE_HI : ORANGE;
-            foreground = ORANGE_DARK;
-            border = background;
+            background = hover ? ACCENT_HOVER : ACCENT;
+            foreground = ON_ACCENT;
+            border = 0;
         } else {
-            background = hover ? 0xFF382A1A : 0xFF2E2E34;
-            foreground = hover ? ORANGE_HI : TEXT;
-            border = hover ? ORANGE : PANEL_BORDER;
+            // M3 filled tonal button
+            background = hover ? M3.layer(M3.SECONDARY_CONTAINER, M3.ON_SECONDARY_CONTAINER, M3.STATE_HOVER)
+                    : M3.SECONDARY_CONTAINER;
+            foreground = M3.ON_SECONDARY_CONTAINER;
+            border = 0;
         }
-        UiDraw.roundRect(g, x, y, w, h, 4, background);
-        UiDraw.roundOutline(g, x, y, w, h, 4, 1, border);
+        UiDraw.roundRect(g, x, y, w, h, Math.min(12, h / 2), background);
+        if (border != 0) {
+            UiDraw.roundOutline(g, x, y, w, h, Math.min(12, h / 2), 1, border);
+        }
         String shown = UiDraw.fit(font, label, w - 10, 1f);
         UiDraw.text(g, font, shown, x + (w - font.width(shown)) / 2f, y + (h - 9) / 2f, foreground, 1f);
     }
@@ -1189,19 +1213,20 @@ public final class VlcPlayerScreen extends Screen {
 
         String current = VideoFormat.time(pos);
         String total = VideoFormat.time(d);
-        UiDraw.text(g, font, current, 12, SEEK_CY - 4.5f, draggingSeek ? ORANGE_HI : (ready ? TEXT : FAINT), 1f);
+        UiDraw.text(g, font, current, 12, SEEK_CY - 4.5f, draggingSeek ? ACCENT_HI : (ready ? TEXT : FAINT), 1f);
         UiDraw.text(g, font, total, W - 12 - font.width(total), SEEK_CY - 4.5f, ready ? DIM : FAINT, 1f);
 
-        UiDraw.roundRect(g, SEEK_X, SEEK_CY - 2, SEEK_W, 4, 2, 0xFF4B4B52);
+        UiDraw.roundRect(g, SEEK_X, SEEK_CY - 2, SEEK_W, 4, 2, M3.SECONDARY_CONTAINER);
         if (ratio > 0f) {
-            UiDraw.roundRect(g, SEEK_X, SEEK_CY - 2, Math.max(4, Math.round(ratio * SEEK_W)), 4, 2, ORANGE);
+            UiDraw.roundRect(g, SEEK_X, SEEK_CY - 2, Math.max(4, Math.round(ratio * SEEK_W)), 4, 2, ACCENT);
         }
         if (ready) {
             boolean hover = mouseInSeek(mx, my);
             if (hover || draggingSeek) {
-                UiDraw.circle(g, hx, SEEK_CY, 9, 0x33FF8800);
+                UiDraw.circle(g, hx, SEEK_CY, 12, M3.alpha(ACCENT, 0.10f));
             }
-            UiDraw.circle(g, hx, SEEK_CY, draggingSeek ? 6 : 5, draggingSeek ? ORANGE_HI : ORANGE);
+            int handleWidth = draggingSeek ? 2 : 4;
+            UiDraw.roundRect(g, hx - handleWidth / 2, SEEK_CY - 12, handleWidth, 24, 1, ACCENT);
         }
     }
 
@@ -1216,15 +1241,22 @@ public final class VlcPlayerScreen extends Screen {
             int tw = SIDE_W / 2;
             boolean active = leftTab == i;
             boolean hover = inside(mx, my, tx, SIDE_TABS_Y, tw, SIDE_TAB_H);
-            g.fill(tx, SIDE_TABS_Y, tx + tw, SIDE_TABS_Y + SIDE_TAB_H, active ? 0xFF24242A : hover ? 0xFF202025 : PANEL);
+            if (hover && !active) {
+                UiDraw.roundRect(g, tx + 4, SIDE_TABS_Y + 1, tw - 8, SIDE_TAB_H - 3, 8,
+                        M3.alpha(M3.ON_SURFACE, M3.STATE_HOVER));
+            }
             String label = i == 0 ? "播放列表" : "视频墙";
-            UiDraw.text(g, font, label, tx + (tw - font.width(label)) / 2f, SIDE_TABS_Y + 5, active ? ORANGE_HI : DIM, 1f);
+            UiDraw.text(g, font, label, tx + (tw - font.width(label)) / 2f, SIDE_TABS_Y + 5,
+                    active ? M3.PRIMARY : DIM, 1f);
             if (active) {
-                g.fill(tx + 10, SIDE_TABS_Y + SIDE_TAB_H - 2, tx + tw - 10, SIDE_TABS_Y + SIDE_TAB_H, ORANGE);
+                // ModernUI MaterialTheme: selected tab = primary text + primary indicator (3dp, rounded top, inset)
+                UiDraw.roundRect(g, tx + 12, SIDE_TABS_Y + SIDE_TAB_H - 3, tw - 24, 3, 1, M3.PRIMARY);
             }
         }
-        UiDraw.roundRect(g, SIDE_X, SIDE_TABS_Y + SIDE_TAB_H, SIDE_W, LIST_BOTTOM - SIDE_TABS_Y - SIDE_TAB_H, 3, PANEL);
-        UiDraw.roundOutline(g, SIDE_X, SIDE_TABS_Y + SIDE_TAB_H, SIDE_W, LIST_BOTTOM - SIDE_TABS_Y - SIDE_TAB_H, 3, 1, PANEL_BORDER);
+        UiDraw.roundRect(g, SIDE_X, SIDE_TABS_Y + SIDE_TAB_H, SIDE_W, LIST_BOTTOM - SIDE_TABS_Y - SIDE_TAB_H,
+                M3.SHAPE_MEDIUM, PANEL);
+        UiDraw.roundOutline(g, SIDE_X, SIDE_TABS_Y + SIDE_TAB_H, SIDE_W, LIST_BOTTOM - SIDE_TABS_Y - SIDE_TAB_H,
+                M3.SHAPE_MEDIUM, 1, PANEL_BORDER);
 
         int total = leftTab == 0 ? files.size() : walls.size();
         if (total == 0) {
@@ -1248,52 +1280,51 @@ public final class VlcPlayerScreen extends Screen {
                     MediaFile file = files.get(index);
                     selected = file.path().toString().equals(selectedFile);
                     label = file.name();
-                    iconColor = selected ? ORANGE : 0xFFFFA64D;
+                    iconColor = selected ? M3.ON_SECONDARY_CONTAINER : ACCENT;
                 } else {
                     WallItem wall = walls.get(index);
                     selected = wall.key().equals(selectedWallKey);
                     label = wall.displayName();
-                    iconColor = wall.remote() ? 0xFF63C9C0 : (selected ? ORANGE : 0xFFFFA64D);
+                    iconColor = selected ? M3.ON_SECONDARY_CONTAINER : (wall.remote() ? M3.TERTIARY : ACCENT);
                 }
 
                 if (selected) {
-                    g.fill(SIDE_X + 2, ry, SIDE_X + SIDE_W - 2, ry + ROW_H - 2, ORANGE_SOFT);
-                    g.fill(SIDE_X + 2, ry, SIDE_X + 4, ry + ROW_H - 2, ORANGE);
+                    UiDraw.roundRect(g, SIDE_X + 5, ry, SIDE_W - 10, ROW_H - 2, 10, M3.SECONDARY_CONTAINER);
                 } else if (hover) {
-                    g.fill(SIDE_X + 2, ry, SIDE_X + SIDE_W - 2, ry + ROW_H - 2, ROW_HOVER);
+                    UiDraw.roundRect(g, SIDE_X + 5, ry, SIDE_W - 10, ROW_H - 2, 10, ROW_HOVER);
                 }
                 if (leftTab == 0) {
                     UiDraw.playIcon(g, 20, ry + 10, 7, iconColor);
                     label = UiDraw.fit(font, label, 154, 1f);
-                    UiDraw.text(g, font, label, 32, ry + 5, selected ? ORANGE_HI : TEXT, 1f);
+                    UiDraw.text(g, font, label, 32, ry + 5, selected ? M3.ON_SECONDARY_CONTAINER : TEXT, 1f);
                 } else {
                     UiDraw.roundOutline(g, 14, ry + 5, 12, 9, 1, 1, iconColor);
                     UiDraw.playIcon(g, 21, ry + 9, 4, iconColor);
                     label = UiDraw.fit(font, label, 142, 1f);
-                    UiDraw.text(g, font, label, 32, ry + 5, selected ? ORANGE_HI : TEXT, 1f);
+                    UiDraw.text(g, font, label, 32, ry + 5, selected ? M3.ON_SECONDARY_CONTAINER : TEXT, 1f);
                 }
             }
             if (total > VISIBLE_ROWS) {
                 int trackX = SIDE_X + SIDE_W - 6;
                 int trackY = LIST_Y;
                 int trackH = VISIBLE_ROWS * ROW_H - 4;
-                UiDraw.roundRect(g, trackX, trackY, 3, trackH, 1, 0xFF2E2E34);
+                UiDraw.roundRect(g, trackX, trackY, 3, trackH, 1, M3.OUTLINE_VARIANT);
                 int thumbH = Math.max(12, Math.round(trackH * (float) VISIBLE_ROWS / total));
                 int thumbY = trackY + Math.round((trackH - thumbH) * (listScroll / (float) Math.max(1, total - VISIBLE_ROWS)));
-                UiDraw.roundRect(g, trackX, thumbY, 3, thumbH, 1, ORANGE);
+                UiDraw.roundRect(g, trackX, thumbY, 3, thumbH, 1, ACCENT);
             }
         }
     }
 
     private void drawOutputIcon(GuiGraphicsExtractor g, int cx, int cy, int w, int h) {
-        UiDraw.roundRect(g, cx - w / 2, cy - h / 2, w, h, 6, ORANGE_SOFT);
-        UiDraw.roundOutline(g, cx - w / 2, cy - h / 2, w, h, 6, 2, ORANGE);
-        UiDraw.playIcon(g, cx + 1, cy, Math.max(8, Math.min(w, h) / 3), ORANGE);
+        UiDraw.roundRect(g, cx - w / 2, cy - h / 2, w, h, 12, ACCENT_SOFT);
+        UiDraw.roundOutline(g, cx - w / 2, cy - h / 2, w, h, 12, 1, ACCENT_OUTLINE);
+        UiDraw.playIcon(g, cx + 1, cy, Math.max(8, Math.min(w, h) / 3), ACCENT);
     }
 
     private void drawRightPane(GuiGraphicsExtractor g, Font font, float mx, float my) {
-        UiDraw.roundRect(g, RIGHT_X, RIGHT_Y, RIGHT_W, RIGHT_H, 4, PANEL);
-        UiDraw.roundOutline(g, RIGHT_X, RIGHT_Y, RIGHT_W, RIGHT_H, 4, 1, PANEL_BORDER);
+        UiDraw.roundRect(g, RIGHT_X, RIGHT_Y, RIGHT_W, RIGHT_H, M3.SHAPE_MEDIUM, PANEL);
+        UiDraw.roundOutline(g, RIGHT_X, RIGHT_Y, RIGHT_W, RIGHT_H, M3.SHAPE_MEDIUM, 1, PANEL_BORDER);
 
         RegionPicker.Region region = RegionPicker.pending();
         if (region != null) {
@@ -1319,7 +1350,7 @@ public final class VlcPlayerScreen extends Screen {
         if (region.airCells() > 0) {
             String air = "提示：其中 " + region.airCells() + " 格是空气，那些格子不会显示画面";
             String shownAir = UiDraw.fit(font, air, RIGHT_W - 24, 0.95f);
-            UiDraw.text(g, font, shownAir, PANE_CX - UiDraw.textWidth(font, shownAir, 0.95f) / 2f, 177, ORANGE_HI, 0.95f);
+            UiDraw.text(g, font, shownAir, PANE_CX - UiDraw.textWidth(font, shownAir, 0.95f) / 2f, 177, ACCENT_HI, 0.95f);
         }
         MediaFile selected = selectedFileObj();
         String fileLine;
@@ -1388,8 +1419,8 @@ public final class VlcPlayerScreen extends Screen {
                 ? VideoFormat.time(authorityPosition()) + " / " + VideoFormat.time(player.durationMicros()) : "—";
         drawInfoRow(g, font, "画面", res + "  ·  " + VideoFormat.time(authorityPosition()) + " / " + VideoFormat.time(duration()), 200);
 
-        UiDraw.roundOutline(g, RIGHT_X + RIGHT_W - 70, 150, 52, 34, 4, 1, ORANGE_OUTLINE);
-        UiDraw.playIcon(g, RIGHT_X + RIGHT_W - 43, 167, 15, ORANGE_OUTLINE);
+        UiDraw.roundOutline(g, RIGHT_X + RIGHT_W - 70, 150, 52, 34, 12, 1, ACCENT_OUTLINE);
+        UiDraw.playIcon(g, RIGHT_X + RIGHT_W - 43, 167, 15, ACCENT_OUTLINE);
         String output = "输出到方块面";
         UiDraw.text(g, font, output, RIGHT_X + RIGHT_W - 16 - font.width(output), 190, FAINT, 0.95f);
         String tip = "拖动进度条只跳转，预览请按 F10 小控制条";
@@ -1404,8 +1435,10 @@ public final class VlcPlayerScreen extends Screen {
     }
 
     private void drawUrlField(GuiGraphicsExtractor g, Font font) {
-        UiDraw.roundRect(g, URL_X, URL_Y, URL_W, URL_H, 3, 0xFF141417);
-        UiDraw.roundOutline(g, URL_X, URL_Y, URL_W, URL_H, 3, 1, urlFocused ? ORANGE : PANEL_BORDER);
+        // ModernUI outlined text-field: 4dp corners, 1dp outline, 2dp primary stroke when focused
+        UiDraw.roundRect(g, URL_X, URL_Y, URL_W, URL_H, M3.SHAPE_EXTRA_SMALL, FIELD_BG);
+        UiDraw.roundOutline(g, URL_X, URL_Y, URL_W, URL_H, M3.SHAPE_EXTRA_SMALL, urlFocused ? 2 : 1,
+                urlFocused ? ACCENT : M3.OUTLINE);
         String placeholder = "网络串流：输入或 Ctrl+V 粘贴 http(s) 视频直链，Enter 打开";
         String shown = urlText.isEmpty() ? placeholder : urlText;
         int color = urlText.isEmpty() ? FAINT : TEXT;
@@ -1413,7 +1446,7 @@ public final class VlcPlayerScreen extends Screen {
         UiDraw.text(g, font, shown, URL_X + 5, URL_Y + 4, color, 0.95f);
         if (urlFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
             float caretX = URL_X + 5 + UiDraw.textWidth(font, urlText.isEmpty() ? "" : UiDraw.fit(font, urlText, URL_W - 10, 0.95f), 0.95f);
-            UiDraw.line(g, caretX + 1, URL_Y + 3, caretX + 1, URL_Y + URL_H - 3, 1f, ORANGE_HI);
+            UiDraw.line(g, caretX + 1, URL_Y + 3, caretX + 1, URL_Y + URL_H - 3, 1f, ACCENT_HI);
         }
     }
 
@@ -1452,22 +1485,26 @@ public final class VlcPlayerScreen extends Screen {
         }
         float boxX = Math.max(4, Math.min(anchor.x0() - 4, W - boxW - 4));
         float boxY = MENU_Y + MENU_H;
-        UiDraw.shadow(g, Math.round(boxX), Math.round(boxY), Math.round(boxW), Math.round(boxH), 4);
-        UiDraw.roundRect(g, Math.round(boxX), Math.round(boxY), Math.round(boxW), Math.round(boxH), 4, 0xFF29292E);
-        UiDraw.roundOutline(g, Math.round(boxX), Math.round(boxY), Math.round(boxW), Math.round(boxH), 4, 1, PANEL_BORDER);
+        // ModernUI MaterialTheme.Widget_Material3_PopupMenu: surfaceContainer, 4dp corners
+        UiDraw.shadow(g, Math.round(boxX), Math.round(boxY), Math.round(boxW), Math.round(boxH), M3.SHAPE_EXTRA_SMALL);
+        UiDraw.roundRect(g, Math.round(boxX), Math.round(boxY), Math.round(boxW), Math.round(boxH),
+                M3.SHAPE_EXTRA_SMALL, M3.SURFACE_CONTAINER);
+        UiDraw.roundOutline(g, Math.round(boxX), Math.round(boxY), Math.round(boxW), Math.round(boxH),
+                M3.SHAPE_EXTRA_SMALL, 1, M3.OUTLINE_VARIANT);
         float rowY = boxY + 4;
         List<MenuRow> rows = new ArrayList<>();
         for (MenuItem item : items) {
             if (item.label() == null) {
-                g.fill(Math.round(boxX + 10), Math.round(rowY + 3), Math.round(boxX + boxW - 10), Math.round(rowY + 3) + 1, PANEL_BORDER);
+                UiDraw.roundRect(g, Math.round(boxX + 12), Math.round(rowY + 3), Math.round(boxW - 24), 1, 0, DIVIDER);
                 rowY += 7;
                 continue;
             }
             boolean hover = inside(mx, my, boxX, rowY, boxW, 18) && item.enabled();
             if (hover) {
-                UiDraw.roundRect(g, Math.round(boxX + 4), Math.round(rowY), Math.round(boxW - 8), 18, 3, 0x33FF8800);
+                UiDraw.roundRect(g, Math.round(boxX + 4), Math.round(rowY), Math.round(boxW - 8), 18, 4,
+                        M3.alpha(ACCENT, 0.16f));
             }
-            UiDraw.text(g, font, item.label(), boxX + 14, rowY + 5, !item.enabled() ? FAINT : hover ? ORANGE_HI : TEXT, 1f);
+            UiDraw.text(g, font, item.label(), boxX + 14, rowY + 5, !item.enabled() ? FAINT : TEXT, 1f);
             rows.add(new MenuRow(item.label(), item.action(), boxX, rowY, boxW, 18, item.enabled()));
             rowY += 18;
         }

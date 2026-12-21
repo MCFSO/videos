@@ -165,9 +165,9 @@ public final class WallRenderer {
         float sy = (float) (base[1] + ny * outset + ry * margin + uy * bottomInset);
         float sz = (float) (base[2] + nz * outset + rz * margin + uz * bottomInset);
 
-        int trackColor = 0xFF4E4E54;
-        int fillColor = scrub ? 0xFFFFB65C : 0xFFFF8800;
-        int knobColor = 0xFFFFF3E0;
+        int trackColor = M3.SECONDARY_CONTAINER;
+        int fillColor = scrub ? M3.TERTIARY : M3.PRIMARY;
+        int knobColor = scrub ? M3.ON_TERTIARY_CONTAINER : M3.ON_PRIMARY_CONTAINER;
 
         barQuad(pose, buffer, sx, sy, sz, rx, ry, rz, ux, uy, uz,
                 length, thickness, nx, ny, nz, trackColor);

@@ -11,7 +11,7 @@
 * **服务端（同一份 mod 装到服务器即生效）**：权威保存墙定义，**只下发「位置 + 网址 + 时间轴」**，
   不传任何视频数据；带宽上是几十字节级别。
 * 不注册任何方块/物品：墙就是「你指定的那面普通方块」，所以插件服、原版服、整合包服都能用。
-* **播放器界面**：按 **V** 打开 VLC 风格主界面：本地 `videos/` 媒体库、视频墙列表、播放/音量/进度；
+* **播放器界面**：按 **V** 打开 VLC 布局、Material Design 3 视觉的主界面：本地 `videos/` 媒体库、视频墙列表、播放/音量/进度；
   点「选择区域」后在方块上点两个对角、选个视频就能在该区域播放。按 **F10** 是屏幕底部的小控制条，
   拖进度条时预览帧直接显示在方块墙上，松手才跳转。
 
@@ -79,12 +79,15 @@
 
 视频**始终在方块面上播放**；界面只是本地播放器式的控制器，不在窗口里重放画面。
 
-| V：VLC 风格主界面 | F10：小控制条，拖动时预览直接出现在墙上 |
+| V：VLC 布局 + Material Design 3 | F10：小控制条，拖动时预览直接出现在墙上 |
 | --- | --- |
-| ![VLC 风格主界面](docs/images/vlc-main.png) | ![F10 小控制条](docs/images/quick-scrub.png) |
+| ![VLC 布局的 Material Design 3 主界面](docs/images/vlc-main.png) | ![F10 小控制条](docs/images/quick-scrub.png) |
 
-* **V**（默认键，可在「控制」里改）：打开/关闭 VLC 风格主界面。像本地播放器一样有媒体库/播放列表、
-  已存在的视频墙列表、橙色播放键、进度条、音量、网络串流输入框、媒体/播放/音频/工具/帮助菜单。
+* **V**（默认键，可在「控制」里改）：打开/关闭主界面。**布局与操作流程**像 VLC 本地播放器：媒体库/播放列表、
+  已存在的视频墙列表、工具栏、进度条、音量、网络串流输入框、媒体/播放/音频/工具/帮助菜单。
+  **视觉是 Material Design 3 baseline dark**：primary/secondaryContainer/tertiary 色彩角色、filled/tonal 圆按钮、
+  state layer、竖向 slider 把手、primary 文字+3dp indicator 的 tabs、4dp 圆角 outlined 输入框；组件细节对照
+  新提供的 **ModernUI** 源码 `MaterialTheme.java`（仅参考实现、未引入依赖、未复制代码）。
 * **选择区域 → 播放**：点「选择区域」→ 回世界用准星左键点两个同面、同朝向的对角方块（右键撤销、V 取消）
   → 自动回到主界面 → 在播放列表点一个视频（或输入 http(s) 直链）→ 点「开始播放」/双击视频。
   区域自动存成 `screen1`、`screen2`…，立即在这些方块上播放；空气格不出画面会提前提示。
@@ -334,7 +337,7 @@ down   min=0,64,0    max=4,64,2   plane=64.0
 
 ```
 videos[selftest] GUI: V key pressed                  ← 走真实 KeyMapping 点击
-videos[selftest] GUI main opened at 427x240          ← V 打开 VLC 风格主界面
+videos[selftest] GUI main opened at 427x240          ← V 打开 VLC 布局 + Material Design 3 主界面
 videos[selftest] GUI screenshot (VLC-style main)
 videos[selftest] GUI: F10 from main -> quick controls
 videos[selftest] GUI screenshot (F10 quick bar)

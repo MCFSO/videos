@@ -133,10 +133,10 @@ public final class VideoHud {
             int y = 10;
             int w = textWidth + 28;
             UiDraw.shadow(g, x, y, w, 24, 10);
-            UiDraw.roundRect(g, x, y, w, 24, 10, 0xEE201F23);
-            UiDraw.roundOutline(g, x, y, w, 24, 10, 1, 0xFFFF8800);
-            UiDraw.circle(g, x + 9, y + 12, 3, 0xFFFF8800);
-            UiDraw.text(g, font, shown, x + 17, y + 8, 0xFFF2F2F2, 1f);
+            UiDraw.roundRect(g, x, y, w, 24, M3.SHAPE_MEDIUM, M3.alpha(M3.PRIMARY_CONTAINER, 0.96f));
+            UiDraw.roundOutline(g, x, y, w, 24, M3.SHAPE_MEDIUM, 1, M3.alpha(M3.PRIMARY, 0.5f));
+            UiDraw.circle(g, x + 9, y + 12, 3, M3.PRIMARY);
+            UiDraw.text(g, font, shown, x + 17, y + 8, M3.ON_PRIMARY_CONTAINER, 1f);
         }
         if (!VideosConfig.get().screenHud) {
             return;
@@ -171,25 +171,25 @@ public final class VideoHud {
         int x = 8;
         int y = 8;
 
-        int background = 0xF01D1D21;
+        int background = M3.alpha(M3.SURFACE_CONTAINER_HIGH, 0.94f);
         UiDraw.shadow(g, x, y, width, height, M3.SHAPE_LARGE);
         UiDraw.roundRect(g, x, y, width, height, M3.SHAPE_LARGE, background);
-        UiDraw.roundOutline(g, x, y, width, height, M3.SHAPE_LARGE, 1, 0xFF3A3A41);
+        UiDraw.roundOutline(g, x, y, width, height, M3.SHAPE_LARGE, 1, M3.alpha(M3.OUTLINE_VARIANT, 0.7f));
 
-        UiDraw.text(g, font, shown, x + padding, y + 8, 0xFFF0F0F2, 1.05f);
-        UiDraw.text(g, font, clock, x + width - padding - clockWidth, y + 8, 0xFFB0B0B8, 1f);
+        UiDraw.text(g, font, shown, x + padding, y + 8, M3.ON_SURFACE, 1.05f);
+        UiDraw.text(g, font, clock, x + width - padding - clockWidth, y + 8, M3.ON_SURFACE_VARIANT, 1f);
 
         int trackX = x + padding;
         int trackW = width - padding * 2;
         int trackY = y + 26;
         float ratio = duration > 0 ? Math.max(0f, Math.min(1f, (float) ((double) position / duration))) : 0f;
-        UiDraw.roundRect(g, trackX, trackY, trackW, 3, 1, 0xFF4E4E54);
+        UiDraw.roundRect(g, trackX, trackY, trackW, 3, 1, M3.SECONDARY_CONTAINER);
         if (ratio > 0f) {
             UiDraw.roundRect(g, trackX, trackY, Math.max(3, Math.round(trackW * ratio)), 3, 1,
-                    player.isPaused() ? 0xFF9A9AA1 : 0xFFFF8800);
+                    player.isPaused() ? M3.OUTLINE : M3.PRIMARY);
         }
         String hint = player.isPaused() ? "已暂停 · V 播放器 · F10 小控制条" : "播放中 · V 播放器 · F10 小控制条";
         String shownHint = UiDraw.fit(font, hint, width - padding * 2, 0.92f);
-        UiDraw.text(g, font, shownHint, x + padding, y + 32, 0xFFB0B0B8, 0.92f);
+        UiDraw.text(g, font, shownHint, x + padding, y + 32, M3.ON_SURFACE_VARIANT, 0.92f);
     }
 }
