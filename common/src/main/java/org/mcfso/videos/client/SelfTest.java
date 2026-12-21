@@ -6,21 +6,24 @@ import java.util.Locale;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import org.mcfso.videos.ExampleMod;
 import org.mcfso.videos.api.VideoWallApi;
-import org.mcfso.videos.client.gui.VideoPlayerScreen;
+import org.mcfso.videos.client.gui.QuickControlScreen;
+import org.mcfso.videos.client.gui.RegionPicker;
+import org.mcfso.videos.client.gui.VlcPlayerScreen;
 import org.mcfso.videos.client.wall.WallRegistry;
 import org.mcfso.videos.net.RemoteWall;
 import org.mcfso.videos.client.wall.WallSpec;
@@ -91,110 +94,141 @@ public final class SelfTest {
     }
 
     /**
-     * 播放器 GUI 自动走查（-Pguitest）：打开 → 截图 → F10 进入预览拖动 → 鼠标移到进度条 58% / 拖到 30% → 应用 → 截图。
-     * 仅开发验证用，不影响正常玩法。
+     * 开发走查（-Pguitest）：V 打开 VLC 风格主界面截图 → F10 打开小控制条 →
+     * 按住进度条 56% 预览（画面在方块上）→ 拖到 30% → 松手提交 → 再按 F10 关闭。
      */
     private static void guiTest(Minecraft mc) {
         switch (ticks) {
             case 300 -> {
-                Screen previous = mc.gui.screen();
-                if (previous instanceof VideoPlayerScreen) {
-                    return;
-                }
-                // 走真实按键路径：V 的 KeyMapping 点击 → VideoGuiKeys.tick 打开界面
                 KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
                 log("GUI: V key pressed");
             }
-            case 305 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
-                    log("GUI opened at %dx%d", screen.width, screen.height);
+            case 320 -> {
+                if (mc.gui.screen() instanceof VlcPlayerScreen screen) {
+                    log("GUI main opened at %dx%d", screen.width, screen.height);
+                    Screenshot.grab(mc, false);
+                    log("GUI screenshot (VLC-style main)");
                 } else {
-                    log("GUI FAILED to open by V key mapping");
+                    log("GUI FAILED to open main by V key");
                 }
             }
-            case 360 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+            case 330 -> {
+                if (mc.gui.screen() instanceof VlcPlayerScreen screen) {
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_F10, 0, 0));
+                    log("GUI: F10 from main -> quick controls");
+                }
+            }
+            case 350 -> {
+                if (mc.gui.screen() instanceof QuickControlScreen screen) {
                     Screenshot.grab(mc, false);
-                    log("GUI screenshot (normal mode)");
+                    log("GUI screenshot (F10 quick bar)");
+                    float[] p = quickPoint(screen, 0.56f);
+                    screen.mouseClicked(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)), false);
+                    log("GUI: mouse down on quick bar slider at 56%%");
+                } else {
+                    log("GUI FAILED to open quick bar by F10");
                 }
             }
             case 380 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
-                    screen.keyPressed(new KeyEvent(InputConstants.KEY_F10, 0, 0));
-                    movePointer(mc, screen, 0.58f);
-                    log("GUI: F10 pressed, pointer over 58%%");
-                }
-            }
-            case 410 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+                if (mc.gui.screen() instanceof QuickControlScreen) {
                     Screenshot.grab(mc, false);
-                    log("GUI screenshot (scrub preview hover)");
+                    log("GUI screenshot (dragging, wall preview at 56%%)");
                 }
             }
-            case 430 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
-                    float[] p = guiPoint(screen, 0.58f);
-                    screen.mouseClicked(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)), false);
-                    log("GUI: mouse down on slider");
-                }
-            }
-            case 435 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
-                    float[] p = guiPoint(screen, 0.30f);
+            case 390 -> {
+                if (mc.gui.screen() instanceof QuickControlScreen screen) {
+                    float[] p = quickPoint(screen, 0.30f);
                     screen.mouseDragged(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)), 0, 0);
                     log("GUI: dragged to 30%%");
                 }
             }
-            case 450 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+            case 410 -> {
+                if (mc.gui.screen() instanceof QuickControlScreen) {
                     Screenshot.grab(mc, false);
-                    log("GUI screenshot (while dragging preview)");
+                    log("GUI screenshot (dragging, wall preview at 30%%)");
                 }
             }
-            case 465 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
-                    float[] p = guiPoint(screen, 0.30f);
+            case 420 -> {
+                if (mc.gui.screen() instanceof QuickControlScreen screen) {
+                    float[] p = quickPoint(screen, 0.30f);
                     screen.mouseReleased(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)));
                     log("GUI: released -> seek applied");
                 }
             }
-            case 480 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
-                    screen.keyPressed(new KeyEvent(InputConstants.KEY_F10, 0, 0));
-                    log("GUI: F10 off");
-                }
-            }
-            case 500 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+            case 440 -> {
+                if (mc.gui.screen() instanceof QuickControlScreen screen) {
                     Screenshot.grab(mc, false);
-                    log("GUI screenshot (after seek, preview mode off)");
+                    log("GUI screenshot (after quick seek)");
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                    log("GUI: Esc closed quick bar");
                 }
             }
-            case 520 -> {
-                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+            case 450 -> {
+                KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+                log("GUI: V again for region flow");
+            }
+            case 468 -> {
+                // 模拟选区的两次左键（真实鼠标点击在 MinecraftInputMixin 里；这里直接调用同一个 pickPrimary）
+                if (mc.gui.screen() instanceof VlcPlayerScreen) {
+                    RegionPicker.begin(mc);
+                    HitResult saved = mc.hitResult;
+                    BlockPos a = wallAnchor.above(12);
+                    Direction side = wallFace.getClockWise();
+                    BlockPos b = a.offset(side.getStepX() * 2, 1, side.getStepZ() * 2);
+                    mc.hitResult = new BlockHitResult(Vec3.atCenterOf(a), wallFace, a, false);
+                    RegionPicker.pickPrimary(mc);
+                    log("REGION: first corner %s", a.toShortString());
+                    mc.hitResult = new BlockHitResult(Vec3.atCenterOf(b), wallFace, b, false);
+                    RegionPicker.pickPrimary(mc);
+                    mc.hitResult = saved;
+                    RegionPicker.Region region = RegionPicker.pending();
+                    log("REGION: pending=%s", region == null ? "null"
+                            : region.sizeLabel() + " face=" + region.face() + " air=" + region.airCells());
+                }
+            }
+            case 490 -> {
+                if (mc.gui.screen() instanceof VlcPlayerScreen screen) {
+                    log("REGION: pending pane screenshot");
+                    Screenshot.grab(mc, false);
+                    float[] p = vlcPoint(screen, 374f, 224f);
+                    screen.mouseClicked(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)), false);
+                    log("REGION: clicked start playback, pending=%s screen1=%s",
+                            RegionPicker.pending() != null, WallRegistry.exists("screen1"));
+                }
+            }
+            case 510 -> {
+                if (mc.gui.screen() instanceof VlcPlayerScreen) {
+                    Screenshot.grab(mc, false);
+                    log("REGION: screenshot after creating screen1");
+                }
+            }
+            case 525 -> {
+                if (mc.gui.screen() instanceof VlcPlayerScreen screen) {
                     screen.onClose();
-                    log("GUI closed by test");
+                    log("REGION: closed by test");
                 }
             }
             default -> {
-                // 其它 tick 不动
             }
         }
     }
 
-    private static float[] guiPoint(VideoPlayerScreen screen, float ratio) {
-        float s = Math.min((screen.width - 16f) / 448f, (screen.height - 16f) / 322f);
-        s = Math.max(0.35f, Math.min(s, 2.4f));
-        float ox = (screen.width - 448f * s) / 2f;
-        float oy = (screen.height - 322f * s) / 2f;
-        float lx = 24f + 400f * ratio;
-        float ly = 254f;
-        return new float[]{ox + lx * s, oy + ly * s};
+    private static float[] vlcPoint(VlcPlayerScreen screen, float logicalX, float logicalY) {
+        float s = Math.min((screen.width - 16f) / 560f, (screen.height - 16f) / 320f);
+        s = Math.max(0.5f, Math.min(s, 1.35f));
+        float ox = (screen.width - 560f * s) / 2f;
+        float oy = (screen.height - 320f * s) / 2f;
+        return new float[]{ox + logicalX * s, oy + logicalY * s};
     }
 
-    private static void movePointer(Minecraft mc, VideoPlayerScreen screen, float ratio) {
-        float[] p = guiPoint(screen, ratio);
-        screen.mouseMoved(p[0], p[1]);
+    private static float[] quickPoint(QuickControlScreen screen, float ratio) {
+        float s = Math.min(1.15f, (screen.width - 16f) / 448f);
+        s = Math.max(0.55f, s);
+        float ox = (screen.width - 448f * s) / 2f;
+        float oy = screen.height - 40f * s - 8f;
+        float lx = 130f + 236f * ratio;
+        float ly = 20f;
+        return new float[]{ox + lx * s, oy + ly * s};
     }
 
     /** 在玩家面前垒一面普通方块墙（服务端执行，客户端才能收到真实方块） */
@@ -211,11 +245,15 @@ public final class SelfTest {
         wallFace = facing.getOpposite();
         server.execute(() -> {
             var level = server.overworld();
-            for (int step = 1; step <= 5; step++) {
-                for (int dy = 0; dy <= 2; dy++) {
-                    BlockPos clear = mc.player.blockPosition().relative(facing, step).above(dy);
-                    if (!level.getBlockState(clear).isAir()) {
-                        level.setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
+            // 开发截图用：把墙前面整片视线清空（树/草坡不要挡住截图和 HUD），墙本身不动
+            for (int step = 1; step <= 6; step++) {
+                for (int dx = -1; dx <= halfWidth * 2 + 1; dx++) {
+                    for (int dy = -1; dy <= height + 2; dy++) {
+                        BlockPos clear = wallAnchor.relative(facing.getOpposite(), step)
+                                .offset(side.getStepX() * dx, 0, side.getStepZ() * dx).above(dy);
+                        if (!level.getBlockState(clear).isAir()) {
+                            level.setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
+                        }
                     }
                 }
             }

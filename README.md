@@ -11,8 +11,9 @@
 * **服务端（同一份 mod 装到服务器即生效）**：权威保存墙定义，**只下发「位置 + 网址 + 时间轴」**，
   不传任何视频数据；带宽上是几十字节级别。
 * 不注册任何方块/物品：墙就是「你指定的那面普通方块」，所以插件服、原版服、整合包服都能用。
-* **播放器 GUI（Material Design 3）**：按 **V** 打开，预览当前墙、切换墙、播放/暂停/跳转/音量；
-  按 **F10** 进入预览拖动，拖进度条时逐帧预览 + 时间码气泡，松手才应用。
+* **播放器界面**：按 **V** 打开 VLC 风格主界面：本地 `videos/` 媒体库、视频墙列表、播放/音量/进度；
+  点「选择区域」后在方块上点两个对角、选个视频就能在该区域播放。按 **F10** 是屏幕底部的小控制条，
+  拖进度条时预览帧直接显示在方块墙上，松手才跳转。
 
 | 视频贴在普通方块的墙面上（7×4 格，服务端下发） |
 | --- |
@@ -74,27 +75,36 @@
 谁都能建墙（不设权限门槛），每次改动都会在服务端日志留一行 `[audit] <玩家> -> <动作>`；
 `/videosrv clear` 需要再敲一次 `confirm` 才会真删。
 
-### 播放器 GUI（按 V 打开）
+### 播放器界面（V 主界面 / F10 小控制条）
 
-V 打开一个 Material Design 3 风格的播放器：预览当前（或最近用过的）墙的视频，切换同维度的本地/服务器墙，
-`Space` 播放/暂停，`←/→` ±5 秒，进度条和音量条可拖。
+视频**始终在方块面上播放**；界面只是本地播放器式的控制器，不在窗口里重放画面。
 
-| 普通模式 | 按 F10 后：拖动进度条逐帧预览 |
+| V：VLC 风格主界面 | F10：小控制条，拖动时预览直接出现在墙上 |
 | --- | --- |
-| ![播放器](docs/images/gui-player.png) | ![预览拖动](docs/images/gui-player-scrub.png) |
+| ![VLC 风格主界面](docs/images/vlc-main.png) | ![F10 小控制条](docs/images/quick-scrub.png) |
 
-* **V**（默认键，可在「控制」里改）＝打开/关闭；**F10**（也可改）＝切换「预览拖动」模式。
-* 普通模式下进度条只读；**F10 模式下**鼠标移到或按住拖进度条，预览区实时显示目标时刻的画面，
-  进度条上方弹出带时间码的缩略图气泡，**松开鼠标才把位置应用到墙**（服务器墙走 `/videosrv seek`，全场仍然对齐）。
-* 界面里还能换墙（‹ ›）、看分辨率/时长、拖音量（会存成这面墙的手动音量，不再被距离衰减覆盖）。
-* 细节、M3 令牌、组件与实现说明见 [docs/GUI.md](docs/GUI.md)。
+* **V**（默认键，可在「控制」里改）：打开/关闭 VLC 风格主界面。像本地播放器一样有媒体库/播放列表、
+  已存在的视频墙列表、橙色播放键、进度条、音量、网络串流输入框、媒体/播放/音频/工具/帮助菜单。
+* **选择区域 → 播放**：点「选择区域」→ 回世界用准星左键点两个同面、同朝向的对角方块（右键撤销、V 取消）
+  → 自动回到主界面 → 在播放列表点一个视频（或输入 http(s) 直链）→ 点「开始播放」/双击视频。
+  区域自动存成 `screen1`、`screen2`…，立即在这些方块上播放；空气格不出画面会提前提示。
+  已有本地墙可以在「视频墙」标签选中后双击一个新文件换源；服务器墙只接受播放/暂停/跳转控制。
+* **F10**（也可改）：打开屏幕底部的小控制条，只有播放/暂停、±10 秒、进度条、时间和关闭；
+  不模糊、不压暗背景。**按住拖进度条**时直接在这面墙的 `VideoPlayer` 上做暂停态单帧 seek：
+  预览画面就在方块上实时变化，**松开才应用**（本地墙 `seek`，服务器墙 `/videosrv seek`）。
+  按 Esc/F10 关闭；拖动中关闭会取消并恢复原位置。
+* 看墙时还有 MusesPlayer 概念的小 HUD（左上角状态条）和贴在墙底边的世界空间进度条；可在
+  `config/videos-client.json` 用 `screenHud` / `worldSeekBar` 关闭。
+* 细节、流程、文件与验证见 [docs/GUI.md](docs/GUI.md)。
 
 ### 客户端配置 `config/videos-client.json`
 
 ```json
 {
-  "maxWidth": 960,     // 解码宽度上限；越大越清晰也越吃 CPU/内存
-  "volumeScale": 1.0   // 距离衰减后再乘这个系数
+  "maxWidth": 960,      // 解码宽度上限；越大越清晰也越吃 CPU/内存
+  "volumeScale": 1.0,   // 距离衰减后再乘这个系数
+  "screenHud": true,    // 准星看着视频墙时，左上角显示文件名/时间/进度小卡
+  "worldSeekBar": true  // 墙的底边显示世界空间进度条
 }
 ```
 
@@ -260,7 +270,8 @@ FF_SRC=$PWD/vendor/ffmpeg W64DEVKIT=D:/tools/w64devkit .github/scripts/build-nat
 ./gradlew :fabric:runClient -PquickPlay=dev               # 进存档
 ./gradlew :fabric:runClient -PquickPlay=dev -Pscreentest  # 垒墙 → 服务端建墙 → 改尺寸 → 截图
 ./gradlew :fabric:runClient -PquickPlay=dev -Pscreentest -Pguitest -Pwinwidth=1280 -Pwinheight=720
-                                                           # 再走一遍 GUI：V 打开 → F10 → 悬浮/拖动预览 → 松手应用
+                                                           # V 主界面 → F10 小控制条 → 拖动墙上预览 → 松手 →
+                                                           # 选区/创建 screen1 流程 → 截图
                                                            # 加 -Plocaltest 则用本地墙而不是服务器墙
 ```
 
@@ -319,24 +330,34 @@ up     min=0,64,-2   max=4,64,0   plane=65.0
 down   min=0,64,0    max=4,64,2   plane=64.0
 ```
 
-**⑦ 播放器 GUI**（`-Pscreentest -Pguitest -Pwinwidth=1280 -Pwinheight=720`，同一轮里 427×240 GUI 逻辑坐标 / 1280×720 截图）：
+**⑦ 播放器界面**（`-Pscreentest -Pguitest -Pwinwidth=1280 -Pwinheight=720`，427×240 GUI 逻辑坐标 / 1280×720 截图）：
 
 ```
-videos[selftest] GUI: V key pressed                  ← 走 KeyMapping 点击路径，不是直接 new Screen
-videos[selftest] GUI opened at 427x240               ← 按 V 打开成功
-videos[selftest] GUI screenshot (normal mode)         ← 预览帧、标题、进度条、播放 FAB、音量
-videos[selftest] GUI: F10 pressed, pointer over 58%   ← F10 进预览模式，鼠标移到 58%
-videos[selftest] GUI screenshot (scrub preview hover) ← 预览帧切到 00:03，气泡出现
-videos[selftest] GUI: mouse down on slider
-videos[selftest] GUI: dragged to 30%                  ← 拖到 00:01，预览帧跟着变
-videos[selftest] GUI screenshot (while dragging preview)
-videos[selftest] GUI: released -> seek applied        ← 松开 → /videosrv seek 1.800（服务器墙）
-videos[selftest] GUI: F10 off
-videos[selftest] GUI screenshot (after seek, preview mode off) ← 位置在 00:03 继续播放
-videos[selftest] GUI closed by test
+videos[selftest] GUI: V key pressed                  ← 走真实 KeyMapping 点击
+videos[selftest] GUI main opened at 427x240          ← V 打开 VLC 风格主界面
+videos[selftest] GUI screenshot (VLC-style main)
+videos[selftest] GUI: F10 from main -> quick controls
+videos[selftest] GUI screenshot (F10 quick bar)
+videos[selftest] GUI: mouse down on quick bar slider at 56%
+videos[selftest] GUI screenshot (dragging, wall preview at 56%) ← 墙上帧 timecode = 3.367s
+videos[selftest] GUI: dragged to 30%
+videos[selftest] GUI screenshot (dragging, wall preview at 30%) ← 墙上帧 timecode = 1.800s
+videos[selftest] GUI: released -> seek applied        ← 松手 → /videosrv seek 1.800
+videos[selftest] GUI screenshot (after quick seek)    ← 提交后墙继续播放
+videos[selftest] GUI: Esc closed quick bar
+videos[selftest] GUI: V again for region flow
+videos[selftest] REGION: first corner 6, 84, 2
+videos[selftest] REGION: pending=3 × 2 face=north air=6
+videos[selftest] REGION: pending pane screenshot      ← 主界面显示「新播放区域」+ 开始播放
+videos[selftest] REGION: clicked start playback, pending=false screen1=true
+videos[selftest] REGION: screenshot after creating screen1
+videos[selftest] REGION: closed by test
 ```
 
-同一组断言在**本地墙**上也跑过（`-Plocaltest`：`live walls=1 specs=1 remote=0`，走 `VideoPlayer.seek` 而不是 `/videosrv`）。
+选区自检用代码模拟两次准星拾取（用于截图的 3×2 区块在墙上方空气里，所以 `air=6`；验证选角计算、
+确认面板和 `screen1` 创建）。**真实鼠标点方块选区域**需要在桌面解锁后走 `MinecraftInputMixin`
+再实际点一遍；mixin 注入失败会让游戏启动报错，自检启动正常说明注入有效。
+本地墙的 F10 预览拖动另用 `-Plocaltest` 跑（本地 `VideoPlayer.seek`，不经过 `/videosrv`）。
 
 ---
 
@@ -351,19 +372,20 @@ common/
                           ServerWalls（收包/重组/应用）、ServerClock（服务器时钟估计）
     client/wall/          WallSpec、WallRegistry（本地+远端合并）、WallEntry、
                           WallRenderer（逐格提交）、PlaybackSync（时间轴对齐）
-    client/gui/           M3（颜色/形状令牌）、UiDraw（圆角、icon、排版）、GuiPreview、
-                          VideoPlayerScreen（V/F10、拖动预览）、VideoGuiKeys
-    mixin/                LevelRendererSubmitMixin
+    client/gui/           VlcPlayerScreen（V 主界面）、QuickControlScreen（F10 小控制条）、
+                          RegionPicker（准星选区域）、VideoHud、VideoGuiKeys、UiDraw、M3
+    mixin/                LevelRendererSubmitMixin、MinecraftInputMixin（选区左/右键）
     net/                  Bin（varint/zigzag/Deflate）、SyncPacket（线格式）、RemoteWall
-    player/               VideoPlayer、AudioTrack、VideoTexture
+    player/               VideoPlayer、AudioTrack、VideoTexture、SolidTexture（世界进度条的白纹理）
     natives/              FfmpegNative、NativeLib
 fabric/                   客户端命令 /videos；服务端 ServerWallStore、WallSyncService、
                           ServerWallCommands（/videosrv）、VideosNetworking
-neoforge/                 NeoForge 接线：VideosNeoForge / NeoPayloads / NeoServerEvents / NeoClientEvents / NeoVideoCommand
+neoforge/                 NeoForge 接线：VideosNeoForge / NeoPayloads / NeoServerEvents / NeoClientEvents / NeoVideoCommand /
+                          NeoKeyMappings / NeoHudLayers
 .github/workflows/build.yml  CI：编 FFmpeg + DLL → 打包 jar → 打 tag 时自动发 Release
 .github/scripts/          build-ffmpeg.sh / build-native.sh（本地和 CI 共用）
 docs/PLUGIN_API.md        插件通道与线格式（Paper 插件可直接照这个实现）
-docs/GUI.md               播放器 GUI：M3 设计令牌、组件、F10 预览拖动的实现
+docs/GUI.md               播放器界面：VLC 主界面、选区流程、F10 小控制条与墙上预览的实现
 docs/SIGNING.md          提交/标签的 GPG 签名与校验方式
 docs/keys/signing-key.asc  提交签名用的公钥
 ```

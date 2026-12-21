@@ -17,6 +17,12 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import org.mcfso.videos.client.VideosConfig;
+import org.mcfso.videos.client.gui.M3;
+import org.mcfso.videos.client.gui.VideoHud;
+import org.mcfso.videos.player.SolidTexture;
+import org.mcfso.videos.player.VideoPlayer;
+
 /**
  * 把视频墙提交给 26.3 的“抽取 → 提交”渲染管线。
  *
@@ -87,6 +93,141 @@ public final class WallRenderer {
                     "videos[wall] drawn={} culled={} cells={} cam={} id={} type={}",
                     drawn, culled, cells, camera, debugId, typeName());
         }
+        submitProgressBars(poseStack, collector, walls);
+    }
+
+    /**
+     * 世界空间进度条（MusesPlayer 的 world bar 概念）：贴在墙的底边、沿视频底缘铺开，
+     * 直接画在方块面上，不打开 GUI 也看得见。
+     * 准星对着的墙、或 V 打开的控制条正在控制的那面墙会显示。
+     */
+    private static void submitProgressBars(PoseStack poseStack, SubmitNodeCollector collector, List<WallEntry> walls) {
+        if (!VideosConfig.get().worldSeekBar) {
+            return;
+        }
+        String control = VideoHud.controlKey();
+        String looking = VideoHud.lookingKey();
+        boolean any = false;
+        for (WallEntry entry : walls) {
+            String key = entry.spec().name();
+            if ((key.equals(control) || key.equals(looking)) && entry.present() > 0
+                    && entry.player().durationMicros() > 0L) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return;
+        }
+        if (SolidTexture.white() == null) {
+            return;
+        }
+        RenderType barType = RenderTypes.entityCutout(SolidTexture.ID);
+        boolean scrub = VideoHud.scrubPreview();
+        for (WallEntry entry : walls) {
+            WallSpec spec = entry.spec();
+            String key = spec.name();
+            if ((!key.equals(control) && !key.equals(looking)) || entry.present() <= 0) {
+                continue;
+            }
+            VideoPlayer player = entry.player();
+            long duration = player.durationMicros();
+            if (duration <= 0L) {
+                continue;
+            }
+            float ratio = Math.max(0f, Math.min(1f, (float) ((double) player.positionMicros() / duration)));
+            collector.submitCustomGeometry(poseStack, barType, (pose, buffer) ->
+                    emitProgressBar(pose, buffer, spec, ratio, scrub));
+        }
+    }
+
+    /** 进度条几何：底边轨道 + 进度填充 + 竖把手（都是贴合墙面的四边形） */
+    private static void emitProgressBar(PoseStack.Pose pose, VertexConsumer buffer, WallSpec spec,
+                                        float ratio, boolean scrub) {
+        float[] base = bottomLeft(spec);
+        float nx = spec.face().getStepX();
+        float ny = spec.face().getStepY();
+        float nz = spec.face().getStepZ();
+        float rx = spec.right().getX();
+        float ry = spec.right().getY();
+        float rz = spec.right().getZ();
+        float ux = spec.up().getX();
+        float uy = spec.up().getY();
+        float uz = spec.up().getZ();
+
+        double outset = 0.008;
+        double margin = 0.14;
+        double bottomInset = 0.11;
+        double length = Math.max(0.2, spec.width() - margin * 2);
+        double thickness = Math.max(0.055, Math.min(0.10, spec.height() * 0.016));
+
+        float sx = (float) (base[0] + nx * outset + rx * margin + ux * bottomInset);
+        float sy = (float) (base[1] + ny * outset + ry * margin + uy * bottomInset);
+        float sz = (float) (base[2] + nz * outset + rz * margin + uz * bottomInset);
+
+        int trackColor = 0xFF4E4E54;
+        int fillColor = scrub ? 0xFFFFB65C : 0xFFFF8800;
+        int knobColor = 0xFFFFF3E0;
+
+        barQuad(pose, buffer, sx, sy, sz, rx, ry, rz, ux, uy, uz,
+                length, thickness, nx, ny, nz, trackColor);
+        if (ratio > 0f) {
+            barQuad(pose, buffer, sx, sy, sz, rx, ry, rz, ux, uy, uz,
+                    length * ratio, thickness, nx, ny, nz, fillColor);
+        }
+        double knobHalf = 0.05;
+        double extra = thickness * 0.5;
+        float kx = (float) (sx + rx * (length * ratio - knobHalf) - ux * extra);
+        float ky = (float) (sy + ry * (length * ratio - knobHalf) - uy * extra);
+        float kz = (float) (sz + rz * (length * ratio - knobHalf) - uz * extra);
+        barQuad(pose, buffer, kx, ky, kz, rx, ry, rz, ux, uy, uz,
+                knobHalf * 2, thickness + extra * 2, nx, ny, nz, knobColor);
+    }
+
+    /** 在 right×up 平面上画一个四边形（BL→BR→TR→TL，从墙外看是正面） */
+    private static void barQuad(PoseStack.Pose pose, VertexConsumer buffer,
+                                float ox, float oy, float oz,
+                                float rx, float ry, float rz,
+                                float ux, float uy, float uz,
+                                double length, double thickness,
+                                float nx, float ny, float nz, int color) {
+        float brx = (float) (ox + rx * length);
+        float bry = (float) (oy + ry * length);
+        float brz = (float) (oz + rz * length);
+        float trx = (float) (brx + ux * thickness);
+        float tryy = (float) (bry + uy * thickness);
+        float trz = (float) (brz + uz * thickness);
+        float tlx = (float) (ox + ux * thickness);
+        float tly = (float) (oy + uy * thickness);
+        float tlz = (float) (oz + uz * thickness);
+        barVertex(pose, buffer, ox, oy, oz, nx, ny, nz, color);
+        barVertex(pose, buffer, brx, bry, brz, nx, ny, nz, color);
+        barVertex(pose, buffer, trx, tryy, trz, nx, ny, nz, color);
+        barVertex(pose, buffer, tlx, tly, tlz, nx, ny, nz, color);
+    }
+
+    private static void barVertex(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z,
+                                  float nx, float ny, float nz, int color) {
+        buffer.addVertex(pose, x, y, z)
+                .setColor(color)
+                .setUv(0f, 0f)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightCoordsUtil.FULL_BRIGHT)
+                .setNormal(pose, nx, ny, nz);
+    }
+
+    /** 墙体底边最左端（u=0, v=1 的角，和格子四边形的 P1 一致） */
+    private static float[] bottomLeft(WallSpec spec) {
+        BlockPos a = spec.anchor();
+        float x = a.getX(), y = a.getY(), z = a.getZ();
+        return switch (spec.face()) {
+            case SOUTH -> new float[]{x, y, z + 1};
+            case NORTH -> new float[]{x + 1, y, z};
+            case EAST -> new float[]{x + 1, y, z + 1};
+            case WEST -> new float[]{x, y, z};
+            case UP -> new float[]{x, y + 1, z + 1};
+            case DOWN -> new float[]{x, y, z};
+        };
     }
 
     /** 遍历掩码，把有方块的格子画出来 */

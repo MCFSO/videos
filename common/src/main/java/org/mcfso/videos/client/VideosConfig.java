@@ -24,6 +24,10 @@ public final class VideosConfig {
     public int maxWidth = 960;
     /** 距离衰减后的音量再乘这个系数，0~1 */
     public float volumeScale = 1.0f;
+    /** 看着视频墙时，在左上角显示迷你状态条（标题 / 时间 / 进度） */
+    public boolean screenHud = true;
+    /** 看着视频墙时，在墙面底部画世界空间进度条；F10 预览拖动就拖它 */
+    public boolean worldSeekBar = true;
 
     private transient Path file;
 

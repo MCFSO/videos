@@ -57,6 +57,8 @@ public final class WallRegistry {
     private static final Map<String, WallEntry> LIVE = new LinkedHashMap<>();
     /** GUI 里手动拖过的音量（0~1），有值时覆盖按距离算的音量 */
     private static final Map<String, Float> VOLUME_OVERRIDE = new HashMap<>();
+    /** F10 预览拖动期间冻结自动播放/时间轴推进的墙 */
+    private static final java.util.Set<String> SCRUB_HOLD = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static Path file;
     private static boolean loaded;
 
@@ -263,6 +265,22 @@ public final class WallRegistry {
         return VOLUME_OVERRIDE.get(key);
     }
 
+    /** 预览拖动：暂停自动推进（PlaybackSync）和距离活跃状态切换，由 GUI 直接驱动这一面墙的播放器 */
+    public static void setScrubHold(String key, boolean held) {
+        if (key == null) {
+            return;
+        }
+        if (held) {
+            SCRUB_HOLD.add(key);
+        } else {
+            SCRUB_HOLD.remove(key);
+        }
+    }
+
+    public static boolean isScrubHeld(String key) {
+        return SCRUB_HOLD.contains(key);
+    }
+
     /* --------------------------- 运行时 --------------------------- */
 
     /** 墙面上第 (i, j) 格（i 沿“观众右方”，j 沿“观众上方”）对应的方块坐标 */
@@ -334,7 +352,9 @@ public final class WallRegistry {
             if (entry != null) {
                 entry.setDistance(distance);
                 entry.scan(minecraft.level);
-                PlaybackSync.drive(entry);
+                if (!SCRUB_HOLD.contains(spec.name())) {
+                    PlaybackSync.drive(entry);
+                }
             }
         }
 
@@ -353,7 +373,9 @@ public final class WallRegistry {
             WallEntry entry = sorted.get(i);
             double distance = entry.distance();
             // 只有真的有方块、且在解码范围内才解码
-            entry.setActive(entry.present() > 0 && i < MAX_ACTIVE && distance <= ACTIVE_DISTANCE);
+            if (!SCRUB_HOLD.contains(entry.spec().name())) {
+                entry.setActive(entry.present() > 0 && i < MAX_ACTIVE && distance <= ACTIVE_DISTANCE);
+            }
             float volume = distance >= AUDIO_RANGE ? 0f : (float) (1.0 - distance / AUDIO_RANGE);
             volume *= VideosConfig.get().volumeScale;
             Float manual = VOLUME_OVERRIDE.get(entry.spec().name());
@@ -423,5 +445,6 @@ public final class WallRegistry {
             entry.close();
         }
         LIVE.clear();
+        SCRUB_HOLD.clear();
     }
 }

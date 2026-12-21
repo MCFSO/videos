@@ -6,10 +6,11 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 /**
- * 播放器 GUI 的按键：
+ * 播放器的两个全局按键（都可以在「选项 → 控制」里重绑）：
  * <ul>
- *   <li>V —— 打开/关闭播放器（默认键，可在“控制”里改）</li>
- *   <li>F10 —— 在 GUI 里切换「预览拖动」模式（拖动进度条时逐帧预览）</li>
+ *   <li><b>V</b> —— 打开/关闭 VLC 风格的播放器主界面（媒体库、视频墙、选择区域）</li>
+ *   <li><b>F10</b> —— 打开/关闭屏幕底部的小控制条：播放/暂停、±10 秒、进度条；
+ *       按住拖动进度条时预览直接显示在方块上的视频墙</li>
  * </ul>
  */
 public final class VideoGuiKeys {
@@ -31,24 +32,33 @@ public final class VideoGuiKeys {
         lastKey = key;
     }
 
-    /** 客户端 tick 调：处理全局开关键 */
+    /** 客户端 tick 调：处理全局开关键和选区提示 */
     public static void tick(Minecraft minecraft) {
+        VideoHud.tick(minecraft);
         boolean openRequested = false;
+        boolean quickRequested = false;
         while (OPEN_PLAYER.consumeClick()) {
             openRequested = true;
         }
         while (SCRUB_PREVIEW.consumeClick()) {
-            // 全局按键只用于打开；预览模式在 Screen 打开时处理
-        }
-        if (!openRequested) {
-            return;
+            quickRequested = true;
         }
         if (minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+        if (RegionPicker.active()) {
+            if (openRequested || quickRequested) {
+                RegionPicker.cancel(minecraft, true);
+            }
             return;
         }
         if (minecraft.gui.screen() != null) {
             return;
         }
-        minecraft.gui.setScreen(new VideoPlayerScreen());
+        if (quickRequested) {
+            minecraft.gui.setScreen(new QuickControlScreen(VideoHud.lookingKey()));
+        } else if (openRequested) {
+            minecraft.gui.setScreen(new VlcPlayerScreen());
+        }
     }
 }

@@ -6,9 +6,11 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 
 import org.mcfso.videos.client.SelfTest;
 import org.mcfso.videos.client.gui.VideoGuiKeys;
+import org.mcfso.videos.client.gui.VideoHud;
 import org.mcfso.videos.client.ServerWalls;
 import org.mcfso.videos.fabric.net.VideosNetworking;
 import org.mcfso.videos.client.VideosConfig;
@@ -53,6 +55,9 @@ public final class VideosFabricClient {
         // 播放器 GUI：V 打开、F10 预览拖动（都可在按键设置里改）
         KeyMappingHelper.registerKeyMapping(VideoGuiKeys.OPEN_PLAYER);
         KeyMappingHelper.registerKeyMapping(VideoGuiKeys.SCRUB_PREVIEW);
+
+        // 看墙时的 HUD 状态条（MusesPlayer ScreenHud 概念）
+        HudElementRegistry.addLast(VideoHud.LAYER_ID, VideoHud::render);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             WallRegistry.tick();
