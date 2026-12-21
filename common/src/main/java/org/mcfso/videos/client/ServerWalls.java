@@ -39,6 +39,14 @@ public final class ServerWalls {
         return wall == null ? ("#" + id) : wall.name();
     }
 
+    public static synchronized RemoteWall wall(int id) {
+        return WALLS.get(id);
+    }
+
+    public static synchronized List<RemoteWall> walls() {
+        return new ArrayList<>(WALLS.values());
+    }
+
     public static synchronized void reset() {
         revision = -1L;
         WALLS.clear();

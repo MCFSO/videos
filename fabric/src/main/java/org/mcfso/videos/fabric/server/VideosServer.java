@@ -17,6 +17,10 @@ public final class VideosServer {
     }
 
     public static void init() {
+        // 负载类型必须在任何 sender/receiver 注册之前登记好
+        VideosNetworking.registerCommon();
+        VideosNetworking.registerServer();
+
         ServerLifecycleEvents.SERVER_STARTING.register(server ->
                 VideoWallServer.start(server, VideosNetworking::sendToPlayer));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> VideoWallServer.stop());

@@ -56,6 +56,11 @@ public final class WallEntry implements AutoCloseable {
         return distance;
     }
 
+    /** 当前实际施加的音量（0~1，-1 表示还没设过） */
+    public float appliedVolume() {
+        return volume;
+    }
+
     void setDistance(double distance) {
         this.distance = distance;
     }

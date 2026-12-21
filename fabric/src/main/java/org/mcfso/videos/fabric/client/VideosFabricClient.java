@@ -5,8 +5,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 
 import org.mcfso.videos.client.SelfTest;
+import org.mcfso.videos.client.gui.VideoGuiKeys;
 import org.mcfso.videos.client.ServerWalls;
 import org.mcfso.videos.fabric.net.VideosNetworking;
 import org.mcfso.videos.client.VideosConfig;
@@ -48,9 +50,14 @@ public final class VideosFabricClient {
 
         ClientCommandRegistrationCallback.EVENT.register(VideosCommand::register);
 
+        // 播放器 GUI：V 打开、F10 预览拖动（都可在按键设置里改）
+        KeyMappingHelper.registerKeyMapping(VideoGuiKeys.OPEN_PLAYER);
+        KeyMappingHelper.registerKeyMapping(VideoGuiKeys.SCRUB_PREVIEW);
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             WallRegistry.tick();
             SelfTest.tick();
+            VideoGuiKeys.tick(client);
         });
     }
 }

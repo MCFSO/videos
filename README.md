@@ -11,6 +11,8 @@
 * **服务端（同一份 mod 装到服务器即生效）**：权威保存墙定义，**只下发「位置 + 网址 + 时间轴」**，
   不传任何视频数据；带宽上是几十字节级别。
 * 不注册任何方块/物品：墙就是「你指定的那面普通方块」，所以插件服、原版服、整合包服都能用。
+* **播放器 GUI（Material Design 3）**：按 **V** 打开，预览当前墙、切换墙、播放/暂停/跳转/音量；
+  按 **F10** 进入预览拖动，拖进度条时逐帧预览 + 时间码气泡，松手才应用。
 
 | 视频贴在普通方块的墙面上（7×4 格，服务端下发） |
 | --- |
@@ -71,6 +73,21 @@
 定义存在 `<世界目录>/videos-walls.json`，重启自动恢复；玩家进服自动同步。
 谁都能建墙（不设权限门槛），每次改动都会在服务端日志留一行 `[audit] <玩家> -> <动作>`；
 `/videosrv clear` 需要再敲一次 `confirm` 才会真删。
+
+### 播放器 GUI（按 V 打开）
+
+V 打开一个 Material Design 3 风格的播放器：预览当前（或最近用过的）墙的视频，切换同维度的本地/服务器墙，
+`Space` 播放/暂停，`←/→` ±5 秒，进度条和音量条可拖。
+
+| 普通模式 | 按 F10 后：拖动进度条逐帧预览 |
+| --- | --- |
+| ![播放器](docs/images/gui-player.png) | ![预览拖动](docs/images/gui-player-scrub.png) |
+
+* **V**（默认键，可在「控制」里改）＝打开/关闭；**F10**（也可改）＝切换「预览拖动」模式。
+* 普通模式下进度条只读；**F10 模式下**鼠标移到或按住拖进度条，预览区实时显示目标时刻的画面，
+  进度条上方弹出带时间码的缩略图气泡，**松开鼠标才把位置应用到墙**（服务器墙走 `/videosrv seek`，全场仍然对齐）。
+* 界面里还能换墙（‹ ›）、看分辨率/时长、拖音量（会存成这面墙的手动音量，不再被距离衰减覆盖）。
+* 细节、M3 令牌、组件与实现说明见 [docs/GUI.md](docs/GUI.md)。
 
 ### 客户端配置 `config/videos-client.json`
 
@@ -242,6 +259,9 @@ FF_SRC=$PWD/vendor/ffmpeg W64DEVKIT=D:/tools/w64devkit .github/scripts/build-nat
 ```bash
 ./gradlew :fabric:runClient -PquickPlay=dev               # 进存档
 ./gradlew :fabric:runClient -PquickPlay=dev -Pscreentest  # 垒墙 → 服务端建墙 → 改尺寸 → 截图
+./gradlew :fabric:runClient -PquickPlay=dev -Pscreentest -Pguitest -Pwinwidth=1280 -Pwinheight=720
+                                                           # 再走一遍 GUI：V 打开 → F10 → 悬浮/拖动预览 → 松手应用
+                                                           # 加 -Plocaltest 则用本地墙而不是服务器墙
 ```
 
 ---
@@ -299,6 +319,25 @@ up     min=0,64,-2   max=4,64,0   plane=65.0
 down   min=0,64,0    max=4,64,2   plane=64.0
 ```
 
+**⑦ 播放器 GUI**（`-Pscreentest -Pguitest -Pwinwidth=1280 -Pwinheight=720`，同一轮里 427×240 GUI 逻辑坐标 / 1280×720 截图）：
+
+```
+videos[selftest] GUI: V key pressed                  ← 走 KeyMapping 点击路径，不是直接 new Screen
+videos[selftest] GUI opened at 427x240               ← 按 V 打开成功
+videos[selftest] GUI screenshot (normal mode)         ← 预览帧、标题、进度条、播放 FAB、音量
+videos[selftest] GUI: F10 pressed, pointer over 58%   ← F10 进预览模式，鼠标移到 58%
+videos[selftest] GUI screenshot (scrub preview hover) ← 预览帧切到 00:03，气泡出现
+videos[selftest] GUI: mouse down on slider
+videos[selftest] GUI: dragged to 30%                  ← 拖到 00:01，预览帧跟着变
+videos[selftest] GUI screenshot (while dragging preview)
+videos[selftest] GUI: released -> seek applied        ← 松开 → /videosrv seek 1.800（服务器墙）
+videos[selftest] GUI: F10 off
+videos[selftest] GUI screenshot (after seek, preview mode off) ← 位置在 00:03 继续播放
+videos[selftest] GUI closed by test
+```
+
+同一组断言在**本地墙**上也跑过（`-Plocaltest`：`live walls=1 specs=1 remote=0`，走 `VideoPlayer.seek` 而不是 `/videosrv`）。
+
 ---
 
 ## 8. 目录
@@ -312,6 +351,8 @@ common/
                           ServerWalls（收包/重组/应用）、ServerClock（服务器时钟估计）
     client/wall/          WallSpec、WallRegistry（本地+远端合并）、WallEntry、
                           WallRenderer（逐格提交）、PlaybackSync（时间轴对齐）
+    client/gui/           M3（颜色/形状令牌）、UiDraw（圆角、icon、排版）、GuiPreview、
+                          VideoPlayerScreen（V/F10、拖动预览）、VideoGuiKeys
     mixin/                LevelRendererSubmitMixin
     net/                  Bin（varint/zigzag/Deflate）、SyncPacket（线格式）、RemoteWall
     player/               VideoPlayer、AudioTrack、VideoTexture
@@ -322,6 +363,7 @@ neoforge/                 NeoForge 接线：VideosNeoForge / NeoPayloads / NeoSe
 .github/workflows/build.yml  CI：编 FFmpeg + DLL → 打包 jar → 打 tag 时自动发 Release
 .github/scripts/          build-ffmpeg.sh / build-native.sh（本地和 CI 共用）
 docs/PLUGIN_API.md        插件通道与线格式（Paper 插件可直接照这个实现）
+docs/GUI.md               播放器 GUI：M3 设计令牌、组件、F10 预览拖动的实现
 docs/SIGNING.md          提交/标签的 GPG 签名与校验方式
 docs/keys/signing-key.asc  提交签名用的公钥
 ```

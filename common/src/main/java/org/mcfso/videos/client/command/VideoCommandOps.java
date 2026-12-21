@@ -181,6 +181,7 @@ public final class VideoCommandOps {
             ctx.error("这面墙没在解码（走近一点或先 /videos play " + name + "）");
             return 0;
         }
+        WallRegistry.setVolumeOverride(name, (float) (percent / 100d));
         entry.player().setVolume((float) (percent / 100d));
         ctx.ok("视频墙 '" + name + "' 音量 " + (int) percent + "%");
         return 1;

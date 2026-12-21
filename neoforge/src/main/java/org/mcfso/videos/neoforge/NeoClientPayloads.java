@@ -1,6 +1,7 @@
 package org.mcfso.videos.neoforge;
 
 import org.mcfso.videos.client.SelfTest;
+import org.mcfso.videos.client.gui.VideoGuiKeys;
 import org.mcfso.videos.client.ServerWalls;
 import org.mcfso.videos.client.VideosConfig;
 import org.mcfso.videos.client.wall.WallRegistry;
@@ -32,6 +33,7 @@ public final class NeoClientPayloads {
         }
         WallRegistry.tick();
         SelfTest.tick();
+        VideoGuiKeys.tick(Minecraft.getInstance());
     }
 
     /** 收到服务端同步包 */

@@ -3,9 +3,16 @@ package org.mcfso.videos.client;
 import java.nio.file.Path;
 import java.util.Locale;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
@@ -13,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 import org.mcfso.videos.ExampleMod;
 import org.mcfso.videos.api.VideoWallApi;
+import org.mcfso.videos.client.gui.VideoPlayerScreen;
 import org.mcfso.videos.client.wall.WallRegistry;
 import org.mcfso.videos.net.RemoteWall;
 import org.mcfso.videos.client.wall.WallSpec;
@@ -24,6 +32,9 @@ import org.mcfso.videos.client.wall.WallSpec;
 public final class SelfTest {
     private static final String WALL_MEDIA = System.getProperty("videos.selftest.screen");
     private static final boolean ENABLED = WALL_MEDIA != null;
+    private static final boolean GUI_TEST = System.getProperty("videos.selftest.gui") != null;
+    /** 本地墙（客户端的 /videos create 路径）而不是服务器墙 */
+    private static final boolean LOCAL_WALL = System.getProperty("videos.selftest.local") != null;
 
     private static int ticks;
     private static BlockPos wallAnchor;
@@ -43,13 +54,26 @@ public final class SelfTest {
             return;
         }
         ticks++;
+        if (GUI_TEST) {
+            guiTest(mc);
+        }
         switch (ticks) {
             case 60 -> buildWall(mc, 2, 2);
-            case 100 -> createWall(mc, 5, 3);
+            case 100 -> {
+                if (LOCAL_WALL) {
+                    createLocalWall(mc, 5, 3);
+                } else {
+                    createWall(mc, 5, 3);
+                }
+            }
             case 160 -> {
-                // 方块加好之后直接改尺寸（服务端权威定义，走增量同步）
                 buildWall(mc, 3, 3);
-                resizeWall(mc, 7, 4);
+                if (LOCAL_WALL) {
+                    resizeLocalWall(mc, 7, 4);
+                } else {
+                    // 方块加好之后直接改尺寸（服务端权威定义，走增量同步）
+                    resizeWall(mc, 7, 4);
+                }
             }
             case 260 -> {
                 log("live walls=%d specs=%d remote=%d rev=%d", WallRegistry.liveCount(),
@@ -64,6 +88,113 @@ public final class SelfTest {
                 // 其它 tick 不做处理
             }
         }
+    }
+
+    /**
+     * 播放器 GUI 自动走查（-Pguitest）：打开 → 截图 → F10 进入预览拖动 → 鼠标移到进度条 58% / 拖到 30% → 应用 → 截图。
+     * 仅开发验证用，不影响正常玩法。
+     */
+    private static void guiTest(Minecraft mc) {
+        switch (ticks) {
+            case 300 -> {
+                Screen previous = mc.gui.screen();
+                if (previous instanceof VideoPlayerScreen) {
+                    return;
+                }
+                // 走真实按键路径：V 的 KeyMapping 点击 → VideoGuiKeys.tick 打开界面
+                KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+                log("GUI: V key pressed");
+            }
+            case 305 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+                    log("GUI opened at %dx%d", screen.width, screen.height);
+                } else {
+                    log("GUI FAILED to open by V key mapping");
+                }
+            }
+            case 360 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+                    Screenshot.grab(mc, false);
+                    log("GUI screenshot (normal mode)");
+                }
+            }
+            case 380 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_F10, 0, 0));
+                    movePointer(mc, screen, 0.58f);
+                    log("GUI: F10 pressed, pointer over 58%%");
+                }
+            }
+            case 410 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+                    Screenshot.grab(mc, false);
+                    log("GUI screenshot (scrub preview hover)");
+                }
+            }
+            case 430 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+                    float[] p = guiPoint(screen, 0.58f);
+                    screen.mouseClicked(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)), false);
+                    log("GUI: mouse down on slider");
+                }
+            }
+            case 435 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+                    float[] p = guiPoint(screen, 0.30f);
+                    screen.mouseDragged(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)), 0, 0);
+                    log("GUI: dragged to 30%%");
+                }
+            }
+            case 450 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+                    Screenshot.grab(mc, false);
+                    log("GUI screenshot (while dragging preview)");
+                }
+            }
+            case 465 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+                    float[] p = guiPoint(screen, 0.30f);
+                    screen.mouseReleased(new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(0, 0)));
+                    log("GUI: released -> seek applied");
+                }
+            }
+            case 480 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_F10, 0, 0));
+                    log("GUI: F10 off");
+                }
+            }
+            case 500 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen) {
+                    Screenshot.grab(mc, false);
+                    log("GUI screenshot (after seek, preview mode off)");
+                }
+            }
+            case 520 -> {
+                if (mc.gui.screen() instanceof VideoPlayerScreen screen) {
+                    screen.onClose();
+                    log("GUI closed by test");
+                }
+            }
+            default -> {
+                // 其它 tick 不动
+            }
+        }
+    }
+
+    private static float[] guiPoint(VideoPlayerScreen screen, float ratio) {
+        float s = Math.min((screen.width - 16f) / 448f, (screen.height - 16f) / 322f);
+        s = Math.max(0.35f, Math.min(s, 2.4f));
+        float ox = (screen.width - 448f * s) / 2f;
+        float oy = (screen.height - 322f * s) / 2f;
+        float lx = 24f + 400f * ratio;
+        float ly = 254f;
+        return new float[]{ox + lx * s, oy + ly * s};
+    }
+
+    private static void movePointer(Minecraft mc, VideoPlayerScreen screen, float ratio) {
+        float[] p = guiPoint(screen, ratio);
+        screen.mouseMoved(p[0], p[1]);
     }
 
     /** 在玩家面前垒一面普通方块墙（服务端执行，客户端才能收到真实方块） */
@@ -124,6 +255,34 @@ public final class SelfTest {
         } catch (Throwable t) {
             log("create 失败: %s", t.toString());
         }
+    }
+
+    /** 本地墙（等价于客户端 /videos create），只在客户端注册表里，不经过服务端 */
+    private static void createLocalWall(Minecraft mc, int width, int height) {
+        if (wallAnchor == null) {
+            return;
+        }
+        try {
+            Path media = MediaResolver.resolve(WALL_MEDIA);
+            WallSpec spec = new WallSpec(WALL_NAME, mc.level.dimension(), wallAnchor, wallFace,
+                    width, height, media.toString(), true);
+            WallRegistry.put(spec);
+            aimAtCenter(mc, wallAnchor, wallFace, width, height);
+            log("local create '%s' %dx%d -> %s", WALL_NAME, width, height, media.getFileName());
+        } catch (Throwable t) {
+            log("local create 失败: %s", t.toString());
+        }
+    }
+
+    private static void resizeLocalWall(Minecraft mc, int width, int height) {
+        WallSpec spec = WallRegistry.get(WALL_NAME);
+        if (spec == null) {
+            log("本地没有叫 %s 的墙", WALL_NAME);
+            return;
+        }
+        WallRegistry.put(spec.withSize(width, height));
+        aimAtCenter(mc, wallAnchor, wallFace, width, height);
+        log("local resize '%s' -> %dx%d", WALL_NAME, width, height);
     }
 
     /** 服务端改尺寸：触发一次 DELTA 同步 */

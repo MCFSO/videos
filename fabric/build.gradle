@@ -21,6 +21,18 @@ loom {
             if (project.hasProperty('screentest')) {
                 vmArg '-Dvideos.selftest.screen=demo.mp4'
             }
+            if (project.hasProperty('guitest')) {
+                vmArg '-Dvideos.selftest.gui=1'
+            }
+            if (project.hasProperty('localtest')) {
+                vmArg '-Dvideos.selftest.local=1'
+            }
+            if (project.hasProperty('winwidth')) {
+                programArgs '--width', project.property('winwidth').toString()
+            }
+            if (project.hasProperty('winheight')) {
+                programArgs '--height', project.property('winheight').toString()
+            }
         }
     }
 }

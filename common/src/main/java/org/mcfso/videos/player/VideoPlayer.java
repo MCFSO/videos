@@ -64,6 +64,8 @@ public final class VideoPlayer implements AutoCloseable {
     private volatile long clockStartNanos = System.nanoTime();
     private volatile String error;
     private volatile long displayedPtsMicros;
+    /** 暂停状态下 seek 之后是否要解一帧出来（预览/暂停跳转用） */
+    private volatile boolean stepWhilePaused;
 
     private VideoPlayer(String source, long handle, int width, int height, int srcWidth, int srcHeight,
                         long durationMicros, double fps, boolean hasAudio, AudioTrack audio, boolean loop) {
@@ -137,6 +139,27 @@ public final class VideoPlayer implements AutoCloseable {
                     continue;
                 }
                 if (paused) {
+                    if (stepWhilePaused) {
+                        // 暂停状态下也要能出一帧：拖进度条预览 / 暂停时跳转，解一帧就停
+                        stepWhilePaused = false;
+                        FrameSlot slot = acquire();
+                        if (slot == null) {
+                            continue;
+                        }
+                        int result = FfmpegNative.nextFrame0(handle, slot.buffer, width * 4, out);
+                        if (result < 0) {
+                            error = FfmpegNative.lastError();
+                            release(slot);
+                            break;
+                        }
+                        if (result == 0) {
+                            release(slot);
+                            finished = true;
+                            continue;
+                        }
+                        slot.ptsMicros = out[0];
+                        publish(slot);
+                    }
                     Thread.sleep(8L);
                     continue;
                 }
@@ -272,6 +295,7 @@ public final class VideoPlayer implements AutoCloseable {
             clockStartNanos = System.nanoTime();
             paused = false;
         }
+        stepWhilePaused = false;
         if (audio != null) {
             audio.setPaused(value);
         }
@@ -287,9 +311,26 @@ public final class VideoPlayer implements AutoCloseable {
         clockStartNanos = System.nanoTime();
         finished = false;
         pendingSeekUs = target;
+        stepWhilePaused = paused;
         if (audio != null) {
             audio.seek(target);
         }
+    }
+
+    /**
+     * 预览用跳转：强制保持暂停，只把目标时间的那一帧解出来放到 ready 里。
+     * 拖动进度条时反复调用，解码线程会合并到最新的 target。
+     */
+    public void previewSeek(long micros) {
+        if (!paused) {
+            setPaused(true);
+        }
+        seek(micros);
+        stepWhilePaused = true;
+    }
+
+    public boolean stepPending() {
+        return stepWhilePaused;
     }
 
     public void seekRelative(long deltaMicros) {

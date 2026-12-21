@@ -55,6 +55,8 @@ public final class WallRegistry {
     private static final java.util.Set<String> FAILED_ONCE = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final long RETRY_DELAY_MS = 5_000L;
     private static final Map<String, WallEntry> LIVE = new LinkedHashMap<>();
+    /** GUI 里手动拖过的音量（0~1），有值时覆盖按距离算的音量 */
+    private static final Map<String, Float> VOLUME_OVERRIDE = new HashMap<>();
     private static Path file;
     private static boolean loaded;
 
@@ -236,6 +238,31 @@ public final class WallRegistry {
         return LIVE.get(name);
     }
 
+    /** 本地墙或服务器下发的墙，按 key 找当前定义（带最新的播放时间轴） */
+    public static synchronized WallSpec find(String key) {
+        ensureLoaded();
+        WallSpec local = SPECS.get(key);
+        return local != null ? local : REMOTE.get(key);
+    }
+
+    public static synchronized boolean isRemoteKey(String key) {
+        ensureLoaded();
+        return !SPECS.containsKey(key) && REMOTE.containsKey(key);
+    }
+
+    /** 手动音量（0~1）：设了就不再按距离衰减；传 null 取消 */
+    public static synchronized void setVolumeOverride(String key, Float value) {
+        if (value == null) {
+            VOLUME_OVERRIDE.remove(key);
+        } else {
+            VOLUME_OVERRIDE.put(key, Math.max(0f, Math.min(1f, value)));
+        }
+    }
+
+    public static synchronized Float volumeOverride(String key) {
+        return VOLUME_OVERRIDE.get(key);
+    }
+
     /* --------------------------- 运行时 --------------------------- */
 
     /** 墙面上第 (i, j) 格（i 沿“观众右方”，j 沿“观众上方”）对应的方块坐标 */
@@ -329,6 +356,10 @@ public final class WallRegistry {
             entry.setActive(entry.present() > 0 && i < MAX_ACTIVE && distance <= ACTIVE_DISTANCE);
             float volume = distance >= AUDIO_RANGE ? 0f : (float) (1.0 - distance / AUDIO_RANGE);
             volume *= VideosConfig.get().volumeScale;
+            Float manual = VOLUME_OVERRIDE.get(entry.spec().name());
+            if (manual != null) {
+                volume = manual;
+            }
             entry.applyVolume(volume);
         }
     }
